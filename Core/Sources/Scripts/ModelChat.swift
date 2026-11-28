@@ -710,8 +710,8 @@ public struct ModelServiceResponse: Sendable, Hashable, Codable {
 /// so what a request holds is tested without a server.
 ///
 /// Asking whether it is available reads the settings and sends nothing;
-/// only `generate` and `models` reach the helper, and with nothing
-/// configured neither is ever called.
+/// only `generate`, `fix` (ADR 0016) and `models` reach the helper, and
+/// with nothing configured none of them is ever called.
 public struct ModelEndpointGenerator: ScriptGenerator {
     public typealias Transport = @Sendable (ModelServiceRequest) async -> ModelServiceResponse
 

@@ -1107,7 +1107,7 @@ struct ScriptWorkbenchFlowTests {
     /// output on its own. It is not: the tick goes off before it goes in.
     @Test func aModelsReplyIsNotRunForTheLines() async throws {
         let (window, view) = host(Self.numbers)
-        let fake = FakeGenerator(answer: .success(Self.broken))
+        let fake = FakeGenerator(answer: .success(Self.broken), fixAnswer: .success(Self.broken + "// fixed\n"))
         let session = await workbench(on: view, generator: fake)
         session.includesLines = true
         await session.linesRunTask?.value
@@ -1141,6 +1141,151 @@ struct ScriptWorkbenchFlowTests {
         close(window, view)
     }
 
+    /// A generator whose drafts come only when the test lets them.
+    actor GatedDrafter: ScriptGenerator {
+        private var gate: CheckedContinuation<Void, Never>?
+        func availability() async -> ScriptGeneratorAvailability {
+            .available(ScriptGeneratorDestination(summary: "a fake model"))
+        }
+        func generate(_ request: ScriptGenerationRequest) async -> Result<String, ScriptGenerationFailure> {
+            await withCheckedContinuation { gate = $0 }
+            return .success(ScriptWorkbenchFlowTests.prefixing)
+        }
+        func fix(_ request: ScriptFixRequest) async -> Result<String, ScriptGenerationFailure> { .failure(.noScript) }
+        func answer() { gate?.resume(); gate = nil }
+        var waiting: Bool { gate != nil }
+    }
+
+    /// #318: a draft does not take the place of edits made while it was out.
+    @Test func aDraftDoesNotWriteOverEditsMadeWhileItWasOut() async throws {
+        let (window, view) = host(Self.numbers)
+        let drafter = GatedDrafter()
+        let session = await workbench(on: view, script: Self.broken, generator: drafter)
+        session.instruction = "make links"
+        session.generate()
+        while await !drafter.waiting { try? await Task.sleep(for: .milliseconds(5)) }
+        setScript(session, "// mine\n")
+        await drafter.answer()
+        await session.generatingTask?.value
+        #expect(session.script == "// mine\n", "the user's edit stays")
+        #expect(session.notice?.text.hasPrefix("The script changed while Generate was waiting") == true)
+        #expect(!session.replyIsUnrun)
+        close(window, view)
+    }
+
+    /// #319: Undo back to the user's script, or a new starting point, takes
+    /// the unrun reply away; an edit to the reply does not.
+    @Test func theReplyIsForgottenWhenItLeavesTheEditor() async throws {
+        let (window, view) = host(Self.numbers)
+        let fake = FakeGenerator(answer: .success(Self.prefixing))
+        let session = await workbench(on: view, script: Self.broken, generator: fake)
+        await session.run()
+        session.fix()
+        await session.generatingTask?.value
+        #expect(session.replyIsUnrun)
+        session.scriptView.undoManager?.undo()
+        #expect(session.script == Self.broken && !session.replyIsUnrun, "Undo took the fix away")
+        session.includesLines = true
+        await session.linesRunTask?.value
+        #expect(session.linesOutput != nil, "the lines run on the user's own script")
+        session.scriptView.undoManager?.redo()
+        #expect(session.script == Self.prefixing && session.replyIsUnrun, "Redo puts the fix back, unrun")
+        session.scriptView.undoManager?.undo()
+        setScript(session, Self.broken + "// mine\n")
+        #expect(!session.replyIsUnrun, "typing into the user's own script keeps it theirs")
+
+        session.instruction = "make links"
+        session.generate()
+        await session.generatingTask?.value
+        #expect(session.replyIsUnrun)
+        let draft = session.script
+        session.scriptView.insertText("// edited\n", replacementRange: NSRange(location: 0, length: 0))
+        #expect(!session.replyIsUnrun, "an edited reply is the user's: they changed it")
+        setScript(session, draft)
+        #expect(session.replyIsUnrun, "the draft's own text is the model's again")
+        session.start(from: .blank)
+        #expect(!session.replyIsUnrun, "a starting point is not the model's")
+        // Basil, #322: Undo after Start From brings the draft back, and it
+        // is still unrun. (Set by hand: the host's undo groups never close.)
+        setScript(session, draft)
+        #expect(session.replyIsUnrun)
+        close(window, view)
+    }
+
+    /// Ivy, #322: Run of the user's script does not make a reply that Redo
+    /// brings back the user's; nor is Undo past the user's script the model's.
+    @Test func runningTheUsersScriptLeavesAnUndoneReplyUnrun() async throws {
+        let (window, view) = host(Self.numbers)
+        let fake = FakeGenerator(answer: .success(Self.prefixing))
+        let session = await workbench(on: view, script: Self.broken, generator: fake)
+        await session.run()
+        session.fix()
+        await session.generatingTask?.value
+        let undo = try #require(session.scriptView.undoManager)
+        undo.undo()
+        #expect(session.script == Self.broken && !session.replyIsUnrun)
+        session.includesLines = true
+        await session.run()
+        undo.redo()
+        #expect(session.script == Self.prefixing && session.replyIsUnrun, "the fix came back unrun")
+        await session.linesRunTask?.value
+        #expect(session.linesOutput == nil, "and the lines did not run it")
+        setScript(session, "// an older script of the user's\n")
+        #expect(!session.replyIsUnrun, "a text the model never gave is the user's")
+        close(window, view)
+    }
+
+    /// #319: a fix over an unrun draft stays the model's back to the draft.
+    @Test func aFixOverAnUnrunDraftIsTheModelsBackToTheDraft() async throws {
+        let (window, view) = host(Self.numbers)
+        let fake = FakeGenerator(answer: .success(Self.broken), fixAnswer: .success(Self.broken + "// fixed\n"))
+        let session = await workbench(on: view, generator: fake)
+        session.instruction = "make links"
+        session.generate()
+        await session.generatingTask?.value
+        session.fixComplaint = "wrong"
+        session.fix()
+        await session.generatingTask?.value
+        #expect(session.replyIsUnrun)
+        // Undo steps cannot be told apart in the test host (its undo groups
+        // never close), so the editor is set to each text instead: the draft
+        // is the model's too; only the script before the draft is the user's.
+        setScript(session, Self.broken)
+        #expect(session.replyIsUnrun, "the draft is the model's too")
+        setScript(session, Self.prefixing)
+        #expect(!session.replyIsUnrun, "the script before the draft is the user's")
+        close(window, view)
+    }
+
+    /// #321: the ticks are set back after any request, not only a fix.
+    @Test func theTicksAreSetBackHoweverARequestEnds() async throws {
+        let (window, view) = host(Self.numbers)
+        let failing = FakeGenerator(answer: .failure(.noScript))
+        let session = await workbench(on: view, script: Self.prefixing, generator: failing)
+        session.fixComplaint = "wrong"
+        session.includesErrorMessages = false
+        session.includesLines = true
+        await session.linesRunTask?.value
+        session.fix()
+        await session.generatingTask?.value
+        #expect(session.includesErrorMessages && !session.includesLines, "after a failure")
+
+        let (window2, view2) = host(Self.numbers)
+        let slow = FakeGenerator(waits: true)
+        let other = await workbench(on: view2, script: Self.prefixing, generator: slow)
+        other.fixComplaint = "wrong"
+        other.includesErrorMessages = false
+        other.includesLines = true
+        await other.linesRunTask?.value
+        #expect(other.includesLines && other.fixProblem == nil)
+        other.fix()
+        other.cancelGenerating()
+        await other.generatingTask?.value
+        #expect(other.includesErrorMessages && !other.includesLines, "after a cancel")
+        close(window2, view2)
+        close(window, view)
+    }
+
     @Test func aFailedFixLeavesTheScriptAndSaysWhy() async throws {
         let (window, view) = host(Self.numbers)
         let fake = FakeGenerator(answer: .failure(.noScript))
@@ -1170,15 +1315,19 @@ struct ScriptWorkbenchFlowTests {
         var requests: [ScriptGenerationRequest] = []
         var fixRequests: [ScriptFixRequest] = []
         let answer: Result<String, ScriptGenerationFailure>
+        /// What Fix answers; the same as Generate when not given.
+        let fixAnswer: Result<String, ScriptGenerationFailure>?
         let state: ScriptGeneratorAvailability
         let waits: Bool
         /// Availability is not answered until `say()`.
         var slowToSay: Bool
 
         init(answer: Result<String, ScriptGenerationFailure> = .success(ScriptWorkbenchFlowTests.prefixing),
+             fixAnswer: Result<String, ScriptGenerationFailure>? = nil,
              state: ScriptGeneratorAvailability = .available(ScriptGeneratorDestination(summary: "a fake model")),
              waits: Bool = false, slowToSay: Bool = false) {
             self.answer = answer
+            self.fixAnswer = fixAnswer
             self.state = state
             self.waits = waits
             self.slowToSay = slowToSay
@@ -1206,7 +1355,7 @@ struct ScriptWorkbenchFlowTests {
                 while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
                 return .failure(.cancelled)
             }
-            return answer
+            return fixAnswer ?? answer
         }
     }
 

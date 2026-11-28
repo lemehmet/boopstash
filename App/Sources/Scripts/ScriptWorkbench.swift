@@ -107,6 +107,13 @@ final class ScriptWorkbenchSession {
     /// has not run it: it runs only when they do (ADR 0016), so the lines'
     /// output is not made for it until then.
     private(set) var replyIsUnrun = false
+    /// The text of every reply the model gave that has not run (#319): the
+    /// editor holds an unrun reply exactly when its script is one of them,
+    /// however it got there (the reply going in, Undo, Redo, Undo after
+    /// Start From). Running a text takes it out. An edited reply is no
+    /// longer one of them: the user changed it, and it is theirs.
+    @ObservationIgnored private var unrunReplies: Set<String> = []
+    @ObservationIgnored private var undoObservers: [NSObjectProtocol] = []
     /// What the script made of `fixLines` in the script service, for the
     /// script and lines it was run with; nil until that run is back.
     private(set) var linesOutput: ScriptFixLines.Observed?
@@ -186,10 +193,18 @@ final class ScriptWorkbenchSession {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.scriptChanged() }
         }
+        // Undo and Redo in the script do not always post the text's change
+        // notice; whether a reply is in the editor follows them too (#319).
+        undoObservers = [NSNotification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: view.undoManager, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.undoneOrRedone() }
+            }
+        }
     }
 
     isolated deinit {
         if let textObserver { NotificationCenter.default.removeObserver(textObserver) }
+        undoObservers.forEach(NotificationCenter.default.removeObserver)
         if let noteWindowObserver { NotificationCenter.default.removeObserver(noteWindowObserver) }
     }
 
@@ -206,6 +221,37 @@ final class ScriptWorkbenchSession {
 
     private func scriptChanged() {
         if result != nil, !editedSinceRun { editedSinceRun = true }
+        replyStateChanged()
+        if includesLines { linesChanged() }
+    }
+
+    /// Undo or Redo in the script, which may not post the text's notice.
+    private func undoneOrRedone() {
+        if result != nil, !editedSinceRun { editedSinceRun = true }
+        replyStateChanged()
+        if includesLines { linesChanged() }
+    }
+
+    /// Whether the editor holds an unrun reply, from what it holds now.
+    private func replyStateChanged() {
+        let unrun = !unrunReplies.isEmpty && unrunReplies.contains(script)
+        if unrun != replyIsUnrun { replyIsUnrun = unrun }
+    }
+
+    /// A model's reply goes into the editor, unrun (ADR 0016): the lines are
+    /// unticked first, as their output would run it.
+    private func putReply(_ text: String) {
+        includesLines = false
+        unrunReplies.insert(text)
+        replaceScript(with: text)
+        replyStateChanged()
+    }
+
+    /// The user runs the script: if it is a reply, it is theirs to run on
+    /// the lines from now on, and their output is made if they are ticked.
+    private func scriptRuns() {
+        guard unrunReplies.remove(script) != nil else { return }
+        replyStateChanged()
         if includesLines { linesChanged() }
     }
 
@@ -259,10 +305,7 @@ final class ScriptWorkbenchSession {
         let selections = editor.selectedRanges.map(\.rangeValue)
         let generation = editor.documentGeneration
         // The user ran it: a model's reply is theirs to run on the lines now.
-        if replyIsUnrun {
-            replyIsUnrun = false
-            if includesLines { linesChanged() }
-        }
+        scriptRuns()
         let request = ScriptRequest(scriptName: runName, source: script,
                                     states: ScriptEdits.states(fullText: fullText, selections: selections), timeLimit: timeLimit)
         let started = Date()
@@ -522,11 +565,14 @@ final class ScriptWorkbenchSession {
     /// destination it shows. Nothing is read from the note here: if the
     /// note changed since the sample was taken, as it can while the
     /// workbench is open, what is sent is still what was shown. The draft
-    /// replaces the editor's text and does not run.
+    /// replaces the editor's text and does not run, unless the script was
+    /// edited while the request was out: then the edit stays, the draft is
+    /// not put in, and the workbench says so (#318).
     func generate() {
         guard let generator, let destination, let sample = sampleToSend, generating == nil, !isClosed, editor != nil else { return }
         let examples = examples
         let instruction = instruction
+        let pressedOn = script
         isGenerating = true
         generating = Task { [weak self] in
             let answer = await ScriptGeneration.run(generator, instruction: instruction, sample: sample,
@@ -537,12 +583,14 @@ final class ScriptWorkbenchSession {
             guard !self.isClosed else { return }
             switch answer {
             case .success(let draft):
+                // Edits made while the request was out are the user's: the
+                // draft does not take their place (#318).
+                guard self.script == pressedOn else {
+                    self.notice = Notice(isError: true, text: "The script changed while Generate was waiting for the model, so the draft was not put in. Choose Generate again.")
+                    return
+                }
                 self.base = nil
-                // A model's reply runs only when the user runs it (ADR 0016):
-                // the lines' output is not made for it on its own.
-                self.includesLines = false
-                self.replaceScript(with: draft)
-                self.replyIsUnrun = true
+                self.putReply(draft)
                 self.notice = Notice(isError: false, text: "A draft is in the editor and has not run. Read it, then choose Run.")
             case .failure(let failure):
                 if let message = failure.message { self.notice = Notice(isError: true, text: message) }
@@ -638,8 +686,9 @@ final class ScriptWorkbenchSession {
 
     /// Asks the model to fix the script with what What Fix Sends shows, to
     /// the destination it shows. The reply replaces the script as one edit
-    /// that the editor's Undo takes back, and does not run. The ticks are
-    /// set back for the next request: error messages on, lines off.
+    /// that the editor's Undo takes back, and does not run. Once the request
+    /// has ended, however it ended, the ticks are set back for the next
+    /// one: error messages on, lines off.
     func fix() {
         guard let generator, let destination, let request = fixRequest, fixProblem == nil,
               generating == nil, !isClosed, editor != nil else { return }
@@ -650,6 +699,11 @@ final class ScriptWorkbenchSession {
             self.generating = nil
             self.isGenerating = false
             guard !self.isClosed else { return }
+            // Each new request starts with messages on and lines off (ADR
+            // 0016), whatever this one came to: answered, failed, refused
+            // or cancelled (#321).
+            self.includesErrorMessages = true
+            self.includesLines = false
             switch answer {
             case .success(let fixed):
                 // Edits made while the request was out are the user's: the
@@ -658,13 +712,7 @@ final class ScriptWorkbenchSession {
                     self.notice = Notice(isError: true, text: "The script changed while Fix was waiting for the model, so the fix was not put in. Choose Fix again to send the script as it is now.")
                     return
                 }
-                // Off before the reply goes in: a model's reply runs only
-                // when the user runs it (ADR 0016), and the lines' output
-                // would run it.
-                self.includesLines = false
-                self.includesErrorMessages = true
-                self.replaceScript(with: fixed)
-                self.replyIsUnrun = true
+                self.putReply(fixed)
                 self.notice = Notice(isError: false, text: "The fixed script is in the editor and has not run. Read it, then choose Run. Undo brings the old one back.")
             case .failure(let failure):
                 if let message = failure.message { self.notice = Notice(isError: true, text: message) }
