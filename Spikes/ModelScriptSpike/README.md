@@ -94,12 +94,13 @@ button; the results are in `RESULTS-repair.md`.
   misspelled name); four run and write the wrong text (an array not
   joined, a rule too narrow, a last row never written, a comment taken for
   a row) and come with the user's words for what is wrong.
-- Two variations. `bare` sends the task, the script and its error (as the
-  script service reports it since #309, ending in "(line L, column C)",
-  with that line of the script quoted) or the user's words. `with-io` adds
-  some lines of the text and what the broken script made of them: the
-  fixture's short sample, or, where that does not show the problem, the
-  lines a user would keep to show it.
+- Three variations. `bare` sends the task, the script and its error (as
+  the script service reports it since #309, ending in "(line L, column
+  C)", with that line of the script quoted) or the user's words. `with-io`
+  adds some lines of the text and what the broken script made of them:
+  the fixture's short sample, or, where that does not show the problem,
+  the lines a user would keep to show it. `no-task` is `bare` without the
+  task, as for a script written by hand, which has none.
 - Each run is one request in a new conversation, judged as a generated
   script is: run on the fixture's whole input and compared with the
   expected text. There is no retry. "Unchanged" counts replies that send

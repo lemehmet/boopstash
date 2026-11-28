@@ -108,9 +108,11 @@ gets no Fix: it is held to ADR 0013's bar, which it has not met.
   and Fix waits for it. Neither is read again from the note when Fix is
   pressed, as ADR 0014's amendment (#269) requires of the sample.
 
-- **"What's wrong?" is optional when there is an error, and when there is
-  none, it or a marked example with what the line should become is
-  required.** Without an error, the user's words or an expected line, the
+- **"What's wrong?" is optional only when the request says what failed,**
+  that is, when it carries an error message or an error's place. When it
+  carries neither (no error, or only errors without a place whose
+  messages the user left out), "What's wrong?" or a marked example with
+  what the line should become is required. Without one of these, the
   model has no way to know what wrong means. The field's hint says that
   one problem at a time is fixed best and, when the workbench has no
   instruction, asks for what the script is meant to do as well as what
