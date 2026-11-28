@@ -6,6 +6,8 @@ breaking changes may land in a minor release.
 
 ## Unreleased
 
+## v0.5.2 — 2026-11-28
+
 ### New
 
 - **Mac: the workbench can ask your model to fix a script (#315, ADR
@@ -18,7 +20,17 @@ breaking changes may land in a minor release.
   it, the error messages word for word, before anything goes; the
   messages can be left out, as they can quote the note. The fixed script
   replaces the one in the editor without running, and Undo brings the
-  old one back.
+  old one back. A draft or a fix that comes back after you edited the
+  script is not put in, so your edit stays (#318), and a model's script
+  is not run for the lines' output until you choose Run (#319, #324).
+
+### Fixed
+
+- **Mac: a script whose error could not be read is reported (#312).** A
+  thrown object whose `toString` throws itself ran the script service's
+  error handler again and again until the run was stopped, so the
+  workbench and the picker said the script had stopped instead of
+  showing its error. The error is now reported.
 
 ## v0.5.1 — 2026-11-28
 

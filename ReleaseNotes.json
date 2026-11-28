@@ -1,9 +1,16 @@
 {
   "appStoreSince": { "mac": "0.3.0", "ios": "0.3.0" },
   "unreleased": [
-    { "on": "mac", "text": "With your own model set up, the script workbench can fix a script: Fix sends the script, its errors and what you say is wrong, and puts the fixed script in the editor. Undo brings the old one back." }
   ],
   "releases": [
+    {
+      "version": "0.5.2",
+      "date": "2026-11-28",
+      "notes": [
+        { "on": "mac", "text": "With your own model set up, the script workbench can fix a script: Fix sends the script, its errors and what you say is wrong, and puts the fixed script in the editor. Undo brings the old one back." },
+        { "on": "mac", "text": "A script whose error could not be read is reported instead of stopping." }
+      ]
+    },
     {
       "version": "0.5.1",
       "date": "2026-11-28",
