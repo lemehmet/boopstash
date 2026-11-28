@@ -1275,6 +1275,9 @@ struct ScriptWorkbenchFlowTests {
         let other = await workbench(on: view2, script: Self.prefixing, generator: slow)
         other.fixComplaint = "wrong"
         other.includesErrorMessages = false
+        other.includesLines = true
+        await other.linesRunTask?.value
+        #expect(other.includesLines && other.fixProblem == nil)
         other.fix()
         other.cancelGenerating()
         await other.generatingTask?.value

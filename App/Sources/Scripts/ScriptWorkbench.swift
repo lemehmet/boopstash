@@ -565,7 +565,9 @@ final class ScriptWorkbenchSession {
     /// destination it shows. Nothing is read from the note here: if the
     /// note changed since the sample was taken, as it can while the
     /// workbench is open, what is sent is still what was shown. The draft
-    /// replaces the editor's text and does not run.
+    /// replaces the editor's text and does not run, unless the script was
+    /// edited while the request was out: then the edit stays, the draft is
+    /// not put in, and the workbench says so (#318).
     func generate() {
         guard let generator, let destination, let sample = sampleToSend, generating == nil, !isClosed, editor != nil else { return }
         let examples = examples
