@@ -107,11 +107,12 @@ final class ScriptWorkbenchSession {
     /// has not run it: it runs only when they do (ADR 0016), so the lines'
     /// output is not made for it until then.
     private(set) var replyIsUnrun = false
-    /// The script a model's reply took the place of, while the reply is
-    /// unrun: the editor holds the model's script whenever it holds
-    /// anything else, the reply or an edit of it (#319). Undo back to it
-    /// takes the reply away; Redo puts it back. Run and Start From end it.
-    @ObservationIgnored private var scriptBeforeReply: String?
+    /// The text of every reply the model gave that has not run (#319): the
+    /// editor holds an unrun reply exactly when its script is one of them,
+    /// however it got there (the reply going in, Undo, Redo, Undo after
+    /// Start From). Running a text takes it out. An edited reply is no
+    /// longer one of them: the user changed it, and it is theirs.
+    @ObservationIgnored private var unrunReplies: Set<String> = []
     @ObservationIgnored private var undoObservers: [NSObjectProtocol] = []
     /// What the script made of `fixLines` in the script service, for the
     /// script and lines it was run with; nil until that run is back.
@@ -220,12 +221,6 @@ final class ScriptWorkbenchSession {
 
     private func scriptChanged() {
         if result != nil, !editedSinceRun { editedSinceRun = true }
-        let undoing = scriptView.undoManager.map { $0.isUndoing || $0.isRedoing } ?? false
-        if scriptBeforeReply != nil, !replyIsUnrun, !undoing {
-            // Typed into the user's own script after Undo took the reply
-            // away: the edit is theirs, and Redo can no longer bring it back.
-            scriptBeforeReply = nil
-        }
         replyStateChanged()
         if includesLines { linesChanged() }
     }
@@ -239,8 +234,7 @@ final class ScriptWorkbenchSession {
 
     /// Whether the editor holds an unrun reply, from what it holds now.
     private func replyStateChanged() {
-        guard let scriptBeforeReply else { return }
-        let unrun = script != scriptBeforeReply
+        let unrun = !unrunReplies.isEmpty && unrunReplies.contains(script)
         if unrun != replyIsUnrun { replyIsUnrun = unrun }
     }
 
@@ -248,24 +242,17 @@ final class ScriptWorkbenchSession {
     /// unticked first, as their output would run it.
     private func putReply(_ text: String) {
         includesLines = false
-        let before = script
-        // A reply over an unrun reply: the user's script is still the one
-        // before the first, and Undo back to the first leaves it the model's.
-        if scriptBeforeReply == nil || !replyIsUnrun { scriptBeforeReply = before }
-        replyIsUnrun = true
+        unrunReplies.insert(text)
         replaceScript(with: text)
         replyStateChanged()
     }
 
-    /// The editor no longer holds an unrun reply: the user ran it, took it
-    /// away with Undo, or started from something else. The lines' output is
-    /// made again if they are ticked.
-    private func forgetReply() {
-        guard scriptBeforeReply != nil else { return }
-        let was = replyIsUnrun
-        scriptBeforeReply = nil
-        replyIsUnrun = false
-        if was, includesLines { linesChanged() }
+    /// The user runs the script: if it is a reply, it is theirs to run on
+    /// the lines from now on, and their output is made if they are ticked.
+    private func scriptRuns() {
+        guard unrunReplies.remove(script) != nil else { return }
+        replyStateChanged()
+        if includesLines { linesChanged() }
     }
 
     // MARK: Starting points
@@ -273,7 +260,6 @@ final class ScriptWorkbenchSession {
     func start(from skeleton: ScriptSkeleton) {
         base = nil
         replaceScript(with: skeleton.source)
-        forgetReply()
     }
 
     /// A script from the library as the base to adapt: its code without
@@ -284,7 +270,6 @@ final class ScriptWorkbenchSession {
         base = script
         if ScriptHeader.cleanName(name).isEmpty { name = script.name }
         replaceScript(with: ScriptHeader.body(of: script.source))
-        forgetReply()
     }
 
     /// Replaces the editor's text as one edit that its own Undo takes back.
@@ -320,7 +305,7 @@ final class ScriptWorkbenchSession {
         let selections = editor.selectedRanges.map(\.rangeValue)
         let generation = editor.documentGeneration
         // The user ran it: a model's reply is theirs to run on the lines now.
-        forgetReply()
+        scriptRuns()
         let request = ScriptRequest(scriptName: runName, source: script,
                                     states: ScriptEdits.states(fullText: fullText, selections: selections), timeLimit: timeLimit)
         let started = Date()

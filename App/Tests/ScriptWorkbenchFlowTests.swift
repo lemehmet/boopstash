@@ -1198,10 +1198,40 @@ struct ScriptWorkbenchFlowTests {
         session.generate()
         await session.generatingTask?.value
         #expect(session.replyIsUnrun)
+        let draft = session.script
         session.scriptView.insertText("// edited\n", replacementRange: NSRange(location: 0, length: 0))
-        #expect(session.replyIsUnrun, "an edited reply is still the model's until Run")
+        #expect(!session.replyIsUnrun, "an edited reply is the user's: they changed it")
+        setScript(session, draft)
+        #expect(session.replyIsUnrun, "the draft's own text is the model's again")
         session.start(from: .blank)
         #expect(!session.replyIsUnrun, "a starting point is not the model's")
+        // Basil, #322: Undo after Start From brings the draft back, and it
+        // is still unrun. (Set by hand: the host's undo groups never close.)
+        setScript(session, draft)
+        #expect(session.replyIsUnrun)
+        close(window, view)
+    }
+
+    /// Ivy, #322: Run of the user's script does not make a reply that Redo
+    /// brings back the user's; nor is Undo past the user's script the model's.
+    @Test func runningTheUsersScriptLeavesAnUndoneReplyUnrun() async throws {
+        let (window, view) = host(Self.numbers)
+        let fake = FakeGenerator(answer: .success(Self.prefixing))
+        let session = await workbench(on: view, script: Self.broken, generator: fake)
+        await session.run()
+        session.fix()
+        await session.generatingTask?.value
+        let undo = try #require(session.scriptView.undoManager)
+        undo.undo()
+        #expect(session.script == Self.broken && !session.replyIsUnrun)
+        session.includesLines = true
+        await session.run()
+        undo.redo()
+        #expect(session.script == Self.prefixing && session.replyIsUnrun, "the fix came back unrun")
+        await session.linesRunTask?.value
+        #expect(session.linesOutput == nil, "and the lines did not run it")
+        setScript(session, "// an older script of the user's\n")
+        #expect(!session.replyIsUnrun, "a text the model never gave is the user's")
         close(window, view)
     }
 
