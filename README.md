@@ -85,10 +85,13 @@ access and can't read files you name; it only reads what is piped in.
 - The one thing that can go elsewhere is off until you set it up: on the Mac,
   **Settings → Model** takes the address of a language model you run yourself
   (llama.cpp, Ollama, LM Studio and the like), and the script workbench can
-  then ask it for a first draft of a script. It sends your instruction, the
-  sample the workbench shows you first, and any lines you marked as examples,
-  only when you press Generate, and only to the address you typed. A mark
-  beside Generate says where that is, and warns when it is not your Mac or
+  then ask it for a first draft of a script, or to fix one. Generate sends
+  your instruction, the sample the workbench shows you first, and any lines
+  you marked as examples; Fix sends the script, its errors and what you say
+  is wrong, and some lines of the text with their output only if you tick
+  that. Each goes only when you press the button, only to the address you
+  typed, and only what the workbench shows first. A mark beside them says
+  where that is, and warns when it is not your Mac or
   your local network. BoopStash picks no service and ships no key.
 - The app never watches your clipboard. It reads it only when you paste or
   capture. If you want a clipboard history, macOS has one: turn on

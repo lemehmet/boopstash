@@ -242,6 +242,7 @@ import Testing
     /// Stands in for a model: records what it was asked and answers as told.
     actor FakeGenerator: ScriptGenerator {
         var requests: [ScriptGenerationRequest] = []
+        var fixRequests: [ScriptFixRequest] = []
         let answer: Result<String, ScriptGenerationFailure>
         let state: ScriptGeneratorAvailability
         let waits: Bool
@@ -260,6 +261,15 @@ import Testing
             requests.append(request)
             if waits {
                 // Until cancelled, as a slow model would be.
+                while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
+                return .failure(.cancelled)
+            }
+            return answer
+        }
+
+        func fix(_ request: ScriptFixRequest) async -> Result<String, ScriptGenerationFailure> {
+            fixRequests.append(request)
+            if waits {
                 while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
                 return .failure(.cancelled)
             }

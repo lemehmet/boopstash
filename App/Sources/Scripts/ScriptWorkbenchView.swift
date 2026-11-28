@@ -83,7 +83,17 @@ private struct WorkbenchPrompt: View {
 
     var body: some View {
         if let destination: ScriptGeneratorDestination = session.destination {
-            WorkbenchPromptRow(session: session, destination: destination)
+            // Generate and Fix, scrolling when What Is Sent and What Fix
+            // Sends are long, so the panes keep their room.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    WorkbenchPromptRow(session: session, destination: destination)
+                    Divider()
+                    WorkbenchFixRow(session: session, destination: destination)
+                }
+            }
+            .frame(maxHeight: 340)
+            .fixedSize(horizontal: false, vertical: true)
             Divider()
         } else if let reason: String = session.unavailableReason {
             WorkbenchUnavailablePrompt(session: session, reason: reason)
@@ -286,6 +296,162 @@ private struct WorkbenchSampleLine: View {
                 .font(.system(.caption, design: .monospaced))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
+        }
+    }
+}
+
+/// Fix (ADR 0016): what is wrong, in the user's words, and the request
+/// that sends the script with it, shown before it is sent.
+private struct WorkbenchFixRow: View {
+    @Bindable var session: ScriptWorkbenchSession
+    let destination: ScriptGeneratorDestination
+    /// Open from the start: what Fix sends is shown before Fix is pressed.
+    @State private var showsSent = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                TextField("What's wrong?", text: $session.fixComplaint, axis: .vertical)
+                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(1...4)
+                    .disabled(session.isGenerating)
+                if let indicator: ModelEndpointIndicator = destination.indicator {
+                    ModelEndpointMark(indicator: indicator)
+                }
+                Button("Fix") { session.fix() }
+                    .disabled(session.isGenerating || session.fixProblem != nil)
+                    .help(session.fixProblem ?? "Ask the model to fix the script. The fix replaces the script and does not run; Undo brings the old one back.")
+            }
+            Text(ScriptFix.hint(hasInstruction: !session.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                .font(.caption).foregroundStyle(.secondary)
+            Text(destination.fixNotice).font(.caption).foregroundStyle(.secondary)
+            if let problem: String = session.fixProblem, !session.isGenerating {
+                Text(problem).font(.caption).foregroundStyle(.secondary)
+            }
+            DisclosureGroup("What Fix Sends", isExpanded: $showsSent) {
+                if showsSent { WorkbenchFixSent(session: session) }
+            }
+            .font(.caption)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+}
+
+/// Exactly what Fix sends: the script, the errors word for word, the
+/// user's words, the instruction and examples, and the lines with their
+/// output when they are included.
+private struct WorkbenchFixSent: View {
+    @Bindable var session: ScriptWorkbenchSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("The script in the editor.").foregroundStyle(.secondary)
+            WorkbenchFixErrors(session: session)
+            if !session.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("Your instruction, as typed above.").foregroundStyle(.secondary)
+            }
+            if !session.examples.isEmpty {
+                Text(session.examples.count == 1 ? "The line marked as an example above." : "The \(session.examples.count) lines marked as examples above.")
+                    .foregroundStyle(.secondary)
+            }
+            Toggle("Include input and output", isOn: $session.includesLines)
+                .disabled(session.isGenerating || session.replyIsUnrun)
+                .help(session.replyIsUnrun ? ScriptWorkbenchSession.runTheReplyFirst
+                      : "Also send some lines of the text and what the script makes of them, which runs the script on them in the script service. Off for each new request.")
+            if session.includesLines { WorkbenchFixLines(session: session) }
+        }
+        .padding(.top, 4)
+    }
+}
+
+/// The last run's errors as Fix sends them, or why none are sent.
+private struct WorkbenchFixErrors: View {
+    @Bindable var session: ScriptWorkbenchSession
+
+    var body: some View {
+        let errors: [ScriptFixError] = session.fixErrors
+        if session.fixErrorsAreStale {
+            Text("The script changed since its last run, so that run's errors are not sent. Run it again to include them.")
+                .foregroundStyle(.secondary)
+        } else if !errors.isEmpty {
+            Toggle("Include error messages", isOn: $session.includesErrorMessages)
+                .disabled(session.isGenerating)
+                .help("An error message can quote the note. Off, only where each error is in the script, and that line of the script, is sent.")
+            ForEach(Array(errors.enumerated()), id: \.offset) { (_: Int, error: ScriptFixError) in
+                WorkbenchFixErrorLine(error: error, includesMessage: session.includesErrorMessages)
+            }
+        }
+    }
+}
+
+private struct WorkbenchFixErrorLine: View {
+    let error: ScriptFixError
+    let includesMessage: Bool
+
+    var body: some View {
+        if includesMessage {
+            Text(error.shown)
+                .font(.system(.caption, design: .monospaced))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        } else if let location: ScriptErrorLocation = error.location {
+            Text("An error at \(location.description), with that line of the script.").foregroundStyle(.secondary)
+        } else {
+            Text("An error with no place in the script: not sent without its message.").foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The lines Fix sends, which the user may change, and what the script
+/// makes of them, run again when either changes.
+private struct WorkbenchFixLines: View {
+    @Bindable var session: ScriptWorkbenchSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Lines of the text to send (remove lines, or paste others from the note):").foregroundStyle(.secondary)
+                Spacer()
+                Button("Start from the Sample") { session.resetFixLines() }
+                    .disabled(session.isGenerating)
+            }
+            TextEditor(text: $session.fixLines)
+                .font(.system(.caption, design: .monospaced))
+                .frame(height: 80)
+                .disabled(session.isGenerating)
+                .accessibilityLabel("The lines Fix sends")
+            Text("What the script makes of them:").foregroundStyle(.secondary)
+            WorkbenchFixOutput(output: session.linesOutput)
+        }
+    }
+}
+
+private struct WorkbenchFixOutput: View {
+    let output: ScriptFixLines.Observed?
+
+    var body: some View {
+        switch output {
+        case nil:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Running the script on the lines…").foregroundStyle(.secondary)
+            }
+        case .output(let text)?:
+            Text(text.isEmpty ? "(an empty text)" : text)
+                .font(.system(.caption, design: .monospaced))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("The output Fix sends")
+        case .errors(let errors)?:
+            ForEach(Array(errors.enumerated()), id: \.offset) { (_: Int, error: String) in
+                Text(error)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
         }
     }
 }

@@ -6,6 +6,20 @@ breaking changes may land in a minor release.
 
 ## Unreleased
 
+### New
+
+- **Mac: the workbench can ask your model to fix a script (#315, ADR
+  0016).** With a model endpoint set up in Settings ▸ Model, the script
+  workbench has Fix beside Generate. It sends the script, the errors of
+  its last run (while the script is the one that ran), what you typed
+  under What's wrong?, your instruction and marked examples, and, only
+  when you tick Include input and output, some lines of the text you
+  choose with what the script made of them. What Fix Sends shows all of
+  it, the error messages word for word, before anything goes; the
+  messages can be left out, as they can quote the note. The fixed script
+  replaces the one in the editor without running, and Undo brings the
+  old one back.
+
 ## v0.5.1 — 2026-11-28
 
 ### New
