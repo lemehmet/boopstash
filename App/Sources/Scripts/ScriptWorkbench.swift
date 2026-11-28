@@ -103,6 +103,10 @@ final class ScriptWorkbenchSession {
     var fixLines = "" {
         didSet { if fixLines != oldValue { linesChanged() } }
     }
+    /// A model's reply (a draft or a fix) is in the editor and the user
+    /// has not run it: it runs only when they do (ADR 0016), so the lines'
+    /// output is not made for it until then.
+    private(set) var replyIsUnrun = false
     /// What the script made of `fixLines` in the script service, for the
     /// script and lines it was run with; nil until that run is back.
     private(set) var linesOutput: ScriptFixLines.Observed?
@@ -254,6 +258,11 @@ final class ScriptWorkbenchSession {
         let fullText = editor.string
         let selections = editor.selectedRanges.map(\.rangeValue)
         let generation = editor.documentGeneration
+        // The user ran it: a model's reply is theirs to run on the lines now.
+        if replyIsUnrun {
+            replyIsUnrun = false
+            if includesLines { linesChanged() }
+        }
         let request = ScriptRequest(scriptName: runName, source: script,
                                     states: ScriptEdits.states(fullText: fullText, selections: selections), timeLimit: timeLimit)
         let started = Date()
@@ -533,6 +542,7 @@ final class ScriptWorkbenchSession {
                 // the lines' output is not made for it on its own.
                 self.includesLines = false
                 self.replaceScript(with: draft)
+                self.replyIsUnrun = true
                 self.notice = Notice(isError: false, text: "A draft is in the editor and has not run. Read it, then choose Run.")
             case .failure(let failure):
                 if let message = failure.message { self.notice = Notice(isError: true, text: message) }
@@ -585,6 +595,7 @@ final class ScriptWorkbenchSession {
     var fixProblem: String? {
         guard let request = fixRequest, let destination else { return "No model is set up." }
         if includesLines {
+            if replyIsUnrun { return Self.runTheReplyFirst }
             if fixLines.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 return "Add the lines to send, or untick Include input and output."
             }
@@ -600,7 +611,7 @@ final class ScriptWorkbenchSession {
         linesRun?.cancel()
         linesOutput = nil
         linesOutputFor = nil
-        guard includesLines, !isClosed, !fixLines.isEmpty else { return }
+        guard includesLines, !isClosed, !replyIsUnrun, !fixLines.isEmpty else { return }
         let source = script
         let lines = fixLines
         let request = ScriptRequest(scriptName: runName, source: source,
@@ -614,6 +625,8 @@ final class ScriptWorkbenchSession {
             self.linesOutputFor = (source, lines)
         }
     }
+
+    static let runTheReplyFirst = "The script in the editor is the model's and has not run. Choose Run first: then its output on the lines is made and can be sent."
 
     /// The run of the script on the lines, for tests to wait on.
     var linesRunTask: Task<Void, Never>? { linesRun }
@@ -651,6 +664,7 @@ final class ScriptWorkbenchSession {
                 self.includesLines = false
                 self.includesErrorMessages = true
                 self.replaceScript(with: fixed)
+                self.replyIsUnrun = true
                 self.notice = Notice(isError: false, text: "The fixed script is in the editor and has not run. Read it, then choose Run. Undo brings the old one back.")
             case .failure(let failure):
                 if let message = failure.message { self.notice = Notice(isError: true, text: message) }

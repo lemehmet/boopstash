@@ -94,15 +94,22 @@ public struct ScriptFixRequest: Sendable, Hashable {
         self.destination = destination
     }
 
-    /// The errors as they are sent: each with its message when messages
-    /// are included; without, only the ones with a place, as a place.
+    /// The errors as they are sent: each with a place, and, when messages
+    /// are included, each with a message that says something. A blank
+    /// posted error without a place says nothing and is not sent.
     var sentErrors: [ScriptFixError] {
-        includesErrorMessages ? errors : errors.filter { $0.location != nil }
+        errors.filter { $0.location != nil || (includesErrorMessages && !$0.message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
     }
 
-    /// The request says what failed: it carries an error message, or an
-    /// error's place.
-    public var saysWhatFailed: Bool { !sentErrors.isEmpty }
+    /// The request says what failed: it carries an error message or an
+    /// error's place, or the included lines failed with one.
+    public var saysWhatFailed: Bool {
+        if !sentErrors.isEmpty { return true }
+        if case .errors(let failed)? = lines?.observed {
+            return failed.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        }
+        return false
+    }
 }
 
 /// BoopStash's fixed prompt for Fix, and the request text around the
@@ -160,7 +167,11 @@ public enum ScriptFixPrompt {
     /// Line `number` (from 1) of the script, trimmed and in backticks, or
     /// nil past its end or for a blank line.
     static func quotedLine(_ number: Int, of script: String) -> String? {
-        let lines = ScriptExamples.lines(of: script)
+        // Lines as JavaScriptCore counts them, as `ScriptErrorLocation.offset`
+        // does: LF, CR, CRLF, U+2028 and U+2029 each end one.
+        let lines = script.split(omittingEmptySubsequences: false, whereSeparator: {
+            $0 == "\n" || $0 == "\r\n" || $0 == "\r" || $0 == "\u{2028}" || $0 == "\u{2029}"
+        })
         guard number >= 1, number <= lines.count else { return nil }
         let line = lines[number - 1].trimmingCharacters(in: .whitespaces)
         return line.isEmpty ? nil : "`\(line)`"

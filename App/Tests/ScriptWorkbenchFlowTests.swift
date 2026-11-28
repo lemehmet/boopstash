@@ -1120,12 +1120,24 @@ struct ScriptWorkbenchFlowTests {
         await session.linesRunTask?.value
         #expect(session.linesOutput == nil)
 
+        // Ivy, round 2: ticking the lines again does not run the unrun
+        // draft either. Run does, and then the lines are made.
         session.includesLines = true
         await session.linesRunTask?.value
+        #expect(session.replyIsUnrun && session.linesOutput == nil)
+        #expect(session.fixProblem == ScriptWorkbenchSession.runTheReplyFirst)
+        await session.run()
+        #expect(!session.replyIsUnrun)
+        await session.linesRunTask?.value
+        #expect(session.linesOutput != nil, "the user ran it, so the lines are run too")
+
         session.fixComplaint = "wrong"
         session.fix()
         await session.generatingTask?.value
-        #expect(!session.includesLines && session.linesOutput == nil, "nor was the fix")
+        #expect(!session.includesLines && session.linesOutput == nil && session.replyIsUnrun, "nor was the fix")
+        session.includesLines = true
+        await session.linesRunTask?.value
+        #expect(session.linesOutput == nil)
         close(window, view)
     }
 

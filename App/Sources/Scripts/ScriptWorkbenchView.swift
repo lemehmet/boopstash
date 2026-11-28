@@ -356,8 +356,9 @@ private struct WorkbenchFixSent: View {
                     .foregroundStyle(.secondary)
             }
             Toggle("Include input and output", isOn: $session.includesLines)
-                .disabled(session.isGenerating)
-                .help("Also send some lines of the text and what the script makes of them. Off for each new request.")
+                .disabled(session.isGenerating || session.replyIsUnrun)
+                .help(session.replyIsUnrun ? ScriptWorkbenchSession.runTheReplyFirst
+                      : "Also send some lines of the text and what the script makes of them, which runs the script on them in the script service. Off for each new request.")
             if session.includesLines { WorkbenchFixLines(session: session) }
         }
         .padding(.top, 4)

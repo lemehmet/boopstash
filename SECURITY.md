@@ -61,7 +61,8 @@ around that, and each point is enforceable rather than aspirational:
     of the note, no other note, no title, and nothing that identifies you or
     your Mac: the other headers are fixed (`User-Agent: BoopStash`, without a
     version) and there are no cookies. Refresh sends the key and nothing
-    else.
+    else. Test sends an instruction and a two-line sample of BoopStash's own,
+    none of your text.
   - *What Fix carries.* The script in the workbench's editor; the errors of
     its last run, while the script is the one that ran, word for word as the
     workbench shows them under What Fix Sends (an error message can quote
@@ -71,8 +72,7 @@ around that, and each point is enforceable rather than aspirational:
     only when you tick Include input and output, which is off for each
     request, the lines shown there, which you can change, and what the
     script made of them. Then the same fixed parts as Generate, with
-    BoopStash's own prompt for a fix. Nothing else of the note. Test sends an instruction and a two-line sample of BoopStash's own,
-    none of your text.
+    BoopStash's own prompt for a fix. Nothing else of the note.
   - *Which process makes it.* A separate sandboxed helper
     (`Contents/XPCServices/BoopStashModel.xpc`), whose entitlements are the
     sandbox and the outgoing-network key and nothing else
@@ -90,7 +90,7 @@ around that, and each point is enforceable rather than aspirational:
   - *macOS only.* The iOS app has no model endpoint, no setting for one
     and no code that could make the request.
   - *Where it goes is your decision.* Any host you type is allowed. A warning
-    mark beside Generate and beside the address in Settings says what is sent
+    mark beside Generate, beside Fix and beside the address in Settings says what is sent
     and to which host; when the host is not your Mac or your local network,
     the mark is the stronger one and says the text leaves your local network.
     Plain `http://` is accepted for local addresses only.
@@ -119,8 +119,8 @@ around that, and each point is enforceable rather than aspirational:
 - **AI runs on-device, except a model you point it at.** Titles, search by
   meaning and text in images use Apple's Foundation Models, NaturalLanguage
   and Vision frameworks and a bundled model, on the device only. The one
-  exception is the script workbench's Generate, with the endpoint you
-  configured, as above.
+  exception is the script workbench's Generate and Fix, with the endpoint
+  you configured, as above.
 - **The markdown preview fetches nothing.** Remote images and resources are
   blocked by default.
 - **Scripts run without network or file access.** Boop-compatible scripts run in

@@ -137,6 +137,29 @@ struct ScriptFixTests {
         #expect(ScriptFix.problem(said) == nil)
     }
 
+    /// Basil, #317 round 2: a blank posted error says nothing (Sum All
+    /// posts one); errors of the included lines say what failed.
+    @Test func aBlankErrorSaysNothingAndTheLinesErrorsDo() {
+        let blank = ScriptFixRequest(script: Self.script, errors: [ScriptFixError(message: " ")])
+        #expect(!blank.saysWhatFailed)
+        #expect(ScriptFix.problem(blank) != nil)
+        #expect(!sent(ScriptFixRequest(script: Self.script, errors: [ScriptFixError(message: "")], complaint: "x")).contains("Running it failed"))
+        let failing = ScriptFixRequest(script: Self.script, lines: ScriptFixLines(input: "a", observed: .errors(["TypeError: no"])))
+        #expect(failing.saysWhatFailed && ScriptFix.problem(failing) == nil)
+        let quiet = ScriptFixRequest(script: Self.script, lines: ScriptFixLines(input: "a", observed: .errors([""])))
+        #expect(ScriptFix.problem(quiet) != nil)
+    }
+
+    /// Basil, #317 round 2: the quoted line is the line JavaScriptCore
+    /// counted, whatever ends the lines.
+    @Test func theQuotedLineFollowsJavaScriptsLineEndings() {
+        for separator in ["\n", "\r\n", "\r", "\u{2028}", "\u{2029}"] {
+            let script = ["function main(state) {", "  boom();", "}"].joined(separator: separator)
+            #expect(ScriptFixPrompt.quotedLine(2, of: script) == "`boom();`", "\(separator.unicodeScalars.map(\.value))")
+            #expect(ScriptFixPrompt.quotedLine(4, of: script) == nil)
+        }
+    }
+
     @Test func includedLinesMustHaveTextAndFit() {
         let blank = ScriptFixRequest(script: Self.script, complaint: "x", lines: ScriptFixLines(input: " \n", observed: .output("")))
         #expect(ScriptFix.problem(blank) == "Add the lines to send, or untick Include input and output.")

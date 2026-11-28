@@ -752,7 +752,7 @@ public struct ModelEndpointGenerator: ScriptGenerator {
 
     /// What `generate` answers when the settings are no longer the ones
     /// the workbench showed.
-    public static let settingsChanged = "The model settings changed since this sheet showed where the text goes, so nothing was sent. Choose Check Again, look at the destination, then Generate."
+    public static let settingsChanged = "The model settings changed since the workbench showed where the text goes, so nothing was sent. Choose Check Again, look at the destination, then try again."
 
     /// The settings are read once, and that one reading decides where the
     /// request goes, which key goes with it and what it carries. When the
