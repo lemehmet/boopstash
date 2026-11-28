@@ -78,14 +78,36 @@ struct ScriptServiceTests {
     }
 
     @Test func anErrorFromAThrowingToStringKeepsItsOwnPlace() async {
-        // Building the message throws again: each error keeps its own place.
+        // Building the message throws again: the outer error keeps its own
+        // place, and the inner one, raised while it was read, is dropped (#312).
         let source = "function main(state) {\n  const e = new Error('outer')\n  e.toString = function () { throw new Error('inner') }\n  throw e\n}\n"
         let response = await run(source)
+        #expect(response.errors.count == 1, "\(response.errors)")
         let outer = response.errors.firstIndex { !$0.contains("inner") }
-        let inner = response.errors.firstIndex { $0.contains("inner") }
         #expect(outer != nil, "\(response.errors)")
         if let outer { #expect(response.errorLocations[outer]?.line == 2, "\(response.errors) \(response.errorLocations)") }
-        if let inner { #expect(response.errorLocations[inner]?.line == 3, "\(response.errors) \(response.errorLocations)") }
+    }
+
+    /// #312: an exception whose `toString` throws the exception itself ran
+    /// the handler again from inside it, without end, until the run was
+    /// stopped. The nested exception is dropped; the outer one is reported.
+    @Test func anExceptionThatThrowsItselfWhileReadIsStillReported() async {
+        let source = "function main(state) {\n  const e = { toString() { throw e } }\n  throw e\n}\n"
+        let started = Date()
+        let response = await run(source)
+        #expect(response.errors.count == 1, "\(response.errors)")
+        #expect(response.errors.first?.hasPrefix("[Test] ") == true, "\(response.errors)")
+        #expect(!response.errors.contains { $0.localizedCaseInsensitiveContains("stopped") })
+        #expect(Date().timeIntervalSince(started) < 1.5, "well inside the time limit")
+    }
+
+    /// The case #312 was filed with: a getter that throws the exception.
+    /// JavaScriptCore does not call the handler for it (the property reads
+    /// as nothing), so it never looped; kept so it stays that way.
+    @Test func anExceptionWhoseGetterThrowsItselfIsReportedWithItsMessage() async {
+        let source = "function main(state) {\n  const e = { get sourceURL() { throw e }, get stack() { throw e }, toString() { return 'boom' } }\n  throw e\n}\n"
+        let response = await run(source)
+        #expect(response.errors == ["[Test] boom"], "\(response.errors)")
     }
 
     @Test func aPostedErrorAndAThrownStringHaveNoPlace() async {

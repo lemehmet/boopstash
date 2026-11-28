@@ -71,6 +71,9 @@ final class ScriptHost: NSObject, ScriptServiceProtocol {
         /// Where an exception is in the script (#309), by its index in
         /// `errors`.
         var locations: [Int: ScriptErrorLocation] = [:]
+        /// The exception handler is reading an exception: one raised
+        /// meanwhile is not read (#312).
+        var handling = 0
     }
 
     /// The place in the script an exception points at. A thrown value
@@ -92,9 +95,14 @@ final class ScriptHost: NSObject, ScriptServiceProtocol {
         let context = JSContext()!
         context.name = name
         context.exceptionHandler = { _, exception in
-            // Both read before either is kept: a getter or `toString` that
-            // throws runs this handler again in between, and its error must
-            // not take this one's index or place.
+            // Reading an exception runs JavaScript (its getters, its
+            // `toString`), which can throw again and land back here. That
+            // nested exception is dropped without touching it: reading it
+            // could throw the same way, and did forever for an object whose
+            // `toString` throws itself (#312). The outer one is still reported.
+            guard messages.handling == 0 else { return }
+            messages.handling += 1
+            defer { messages.handling -= 1 }
             let location = location(of: exception)
             let text = "[\(name)] \(exception?.toString() ?? "Unknown error")"
             if let location { messages.locations[messages.errors.count] = location }
