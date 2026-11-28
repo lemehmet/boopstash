@@ -1,3 +1,5 @@
+• With your own model set up, the script workbench can fix a script: Fix sends the script, its errors and what you say is wrong, and puts the fixed script in the editor. Undo brings the old one back.
+• A script whose error could not be read is reported instead of stopping.
 • A script that fails says the line and column of the error. In the script workbench, double-click the error to go there.
 • Fixed a crash that Undo (⌘Z) could cause after switching notes.
 • Settings ▸ Model: point BoopStash at a language model you run yourself, and the script workbench can draft a script from a plain instruction. Off until you set it up; a mark beside Generate says what is sent and where.
