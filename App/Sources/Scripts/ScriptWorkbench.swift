@@ -674,6 +674,14 @@ final class ScriptWorkbenchSession {
         }
     }
 
+    /// Include input and output can be changed: not while a request is
+    /// out, and not ticked on over an unrun reply. Unticking it always can
+    /// be, as a reply can come back under a tick through Undo or Redo and
+    /// would otherwise hold Fix up (#324).
+    var canChangeLinesTick: Bool {
+        !isGenerating && (includesLines || !replyIsUnrun)
+    }
+
     static let runTheReplyFirst = "The script in the editor is the model's and has not run. Choose Run first: then its output on the lines is made and can be sent."
 
     /// The run of the script on the lines, for tests to wait on.

@@ -1230,6 +1230,13 @@ struct ScriptWorkbenchFlowTests {
         #expect(session.script == Self.prefixing && session.replyIsUnrun, "the fix came back unrun")
         await session.linesRunTask?.value
         #expect(session.linesOutput == nil, "and the lines did not run it")
+        // #324: the tick it came back under can still be taken off, which
+        // lets Fix go; it cannot be put back on until Run.
+        #expect(session.includesLines && session.canChangeLinesTick)
+        session.fixComplaint = "wrong"
+        #expect(session.fixProblem == ScriptWorkbenchSession.runTheReplyFirst)
+        session.includesLines = false
+        #expect(session.fixProblem == nil && !session.canChangeLinesTick)
         setScript(session, "// an older script of the user's\n")
         #expect(!session.replyIsUnrun, "a text the model never gave is the user's")
         close(window, view)
@@ -1257,7 +1264,7 @@ struct ScriptWorkbenchFlowTests {
         close(window, view)
     }
 
-    /// #321: the ticks are set back after any request, not only a fix.
+    /// #321: Fix's ticks are set back however a Fix ends.
     @Test func theTicksAreSetBackHoweverARequestEnds() async throws {
         let (window, view) = host(Self.numbers)
         let failing = FakeGenerator(answer: .failure(.noScript))
