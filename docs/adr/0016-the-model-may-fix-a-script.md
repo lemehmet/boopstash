@@ -1,6 +1,6 @@
 # ADR 0016 — The model the user runs may fix a script
 
-- **Status:** Proposed (2026-11-28)
+- **Status:** Accepted (2026-11-28)
 - **Deciders:** boopstash maintainers
 - **Amends:** ADR 0014 (a model the user runs), within ADR 0001 (privacy
   baseline) and ADR 0013 (model-written scripts)
