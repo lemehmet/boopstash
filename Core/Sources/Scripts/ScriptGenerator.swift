@@ -32,6 +32,11 @@ public protocol ScriptGenerator: Sendable {
     /// `.failure(.cancelled)`. Success is the script's text alone (no
     /// prose, no code fence), defining `main(state)`.
     func generate(_ request: ScriptGenerationRequest) async -> Result<String, ScriptGenerationFailure>
+
+    /// Fixes the script in `request` (ADR 0016), under the same rules as
+    /// `generate`: the reply is a script's text alone, and a cancelled
+    /// task answers `.failure(.cancelled)`.
+    func fix(_ request: ScriptFixRequest) async -> Result<String, ScriptGenerationFailure>
 }
 
 /// What a generator is given: the user's instruction, a bounded sample of
@@ -90,6 +95,12 @@ public struct ScriptGeneratorDestination: Sendable, Hashable {
     public var notice: String {
         let leaving = locality == .elsewhere ? " That text leaves your local network." : ""
         return "Your instruction and the sample shown under What Is Sent go to \(summary).\(leaving)"
+    }
+
+    /// The line under Fix.
+    public var fixNotice: String {
+        let leaving = locality == .elsewhere ? " That text leaves your local network." : ""
+        return "Fix sends what is shown under What Fix Sends to \(summary).\(leaving)"
     }
 
     /// The warning mark beside Generate, for a request that goes to a

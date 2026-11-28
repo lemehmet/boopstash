@@ -993,11 +993,110 @@ struct ScriptWorkbenchFlowTests {
         #expect(none == ScriptResponse(outputs: [], errors: ["No line looks like the start of a row. Change rowStart."]))
     }
 
+    // MARK: Fix (ADR 0016, #315)
+
+    static let broken = "function main(state) {\n  state.text = \"\\n\".join([]);\n}"
+
+    @Test func fixSendsTheRunsErrorsAndItsReplyIsOneUndoStep() async throws {
+        let (window, view) = host(Self.numbers)
+        let fake = FakeGenerator()
+        let session = await workbench(on: view, script: Self.broken, generator: fake)
+        await session.run()
+        let errors = session.fixErrors
+        #expect(errors.count == 1 && errors.first?.location?.line == 2)
+        #expect(errors.first?.message.contains("join") == true)
+        #expect(session.fixProblem == nil, "an error with its place says what failed")
+
+        session.fix()
+        await session.generatingTask?.value
+        let request = try #require(await fake.fixRequests.last)
+        #expect(request.script == Self.broken && request.errors == errors && request.includesErrorMessages)
+        #expect(request.lines == nil, "input and output are off unless ticked")
+        #expect(request.destination == session.destination)
+        #expect(session.script == Self.prefixing, "the fix is in the editor")
+        #expect(session.notice?.isError == false)
+        #expect(view.string == Self.numbers, "and nothing reached the note")
+
+        session.scriptView.undoManager?.undo()
+        #expect(session.script == Self.broken, "one Undo brings the old script back")
+        close(window, view)
+    }
+
+    @Test func errorsOfAnEarlierScriptAreNotSent() async throws {
+        let (window, view) = host(Self.numbers)
+        let fake = FakeGenerator()
+        let session = await workbench(on: view, script: Self.broken, generator: fake)
+        await session.run()
+        setScript(session, Self.broken + "\n")
+        #expect(session.fixErrors.isEmpty && session.fixErrorsAreStale)
+        #expect(session.fixProblem == "Say what is wrong, or give a marked line what it should become.")
+        session.fix()
+        #expect(session.generatingTask == nil, "nothing is sent while Fix is refused")
+        session.fixComplaint = "It fails on every line."
+        #expect(session.fixProblem == nil)
+        session.includesErrorMessages = false
+        session.fix()
+        await session.generatingTask?.value
+        let request = try #require(await fake.fixRequests.last)
+        #expect(request.errors.isEmpty && request.complaint == "It fails on every line.")
+        #expect(await fake.fixRequests.count == 1)
+        #expect(session.includesErrorMessages, "the tick is on again for the next request")
+        close(window, view)
+    }
+
+    @Test func theLinesAndWhatTheScriptMakesOfThemAreSentAsShown() async throws {
+        let (window, view) = host("4821\n1093")
+        let fake = FakeGenerator()
+        let session = await workbench(on: view, generator: fake)
+        session.fixComplaint = "The prefix is wrong."
+        session.includesLines = true
+        #expect(session.fixLines == "4821\n1093", "the lines start as the sample")
+        #expect(session.fixProblem == "Waiting for what the script makes of the lines.")
+        await session.linesRunTask?.value
+        #expect(session.linesOutput == .output("https://tracker.example.test/issue/4821\nhttps://tracker.example.test/issue/1093"))
+        #expect(session.fixProblem == nil)
+
+        // The user keeps one line; its output is made again before Fix can go.
+        session.fixLines = "77"
+        #expect(session.linesOutput == nil && session.fixProblem != nil)
+        await session.linesRunTask?.value
+        #expect(session.linesOutput == .output("https://tracker.example.test/issue/77"))
+        session.fix()
+        await session.generatingTask?.value
+        let request = try #require(await fake.fixRequests.last)
+        #expect(request.lines == ScriptFixLines(input: "77", observed: .output("https://tracker.example.test/issue/77")))
+        #expect(!session.includesLines, "off again for the next request")
+        close(window, view)
+    }
+
+    @Test func aFailedFixLeavesTheScriptAndSaysWhy() async throws {
+        let (window, view) = host(Self.numbers)
+        let fake = FakeGenerator(answer: .failure(.noScript))
+        let session = await workbench(on: view, script: Self.broken, generator: fake)
+        await session.run()
+        session.fix()
+        await session.generatingTask?.value
+        #expect(session.script == Self.broken)
+        #expect(session.notice == ScriptWorkbenchSession.Notice(isError: true, text: "The reply held no script with a main function."))
+        close(window, view)
+    }
+
+    @Test func withoutAModelThereIsNoFix() async {
+        let (window, view) = host(Self.numbers)
+        let session = await workbench(on: view, script: Self.broken, generator: FakeGenerator(state: .notConfigured))
+        await session.run()
+        #expect(session.fixRequest == nil && session.fixProblem != nil)
+        session.fix()
+        #expect(session.generatingTask == nil)
+        close(window, view)
+    }
+
     // MARK: The generator seam
 
     /// Stands in for a model (#269): answers as told, and counts.
     actor FakeGenerator: ScriptGenerator {
         var requests: [ScriptGenerationRequest] = []
+        var fixRequests: [ScriptFixRequest] = []
         let answer: Result<String, ScriptGenerationFailure>
         let state: ScriptGeneratorAvailability
         let waits: Bool
@@ -1028,6 +1127,15 @@ struct ScriptWorkbenchFlowTests {
             }
             return answer
         }
+
+        func fix(_ request: ScriptFixRequest) async -> Result<String, ScriptGenerationFailure> {
+            fixRequests.append(request)
+            if waits {
+                while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
+                return .failure(.cancelled)
+            }
+            return answer
+        }
     }
 
     /// A generator whose availability checks the test answers one by
@@ -1050,6 +1158,10 @@ struct ScriptWorkbenchFlowTests {
         func generate(_ request: ScriptGenerationRequest) async -> Result<String, ScriptGenerationFailure> {
             requests.append(request)
             return .success(ScriptWorkbenchFlowTests.prefixing)
+        }
+
+        func fix(_ request: ScriptFixRequest) async -> Result<String, ScriptGenerationFailure> {
+            .success(ScriptWorkbenchFlowTests.prefixing)
         }
     }
 

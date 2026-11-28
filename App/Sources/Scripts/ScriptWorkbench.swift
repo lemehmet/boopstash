@@ -85,6 +85,30 @@ final class ScriptWorkbenchSession {
     /// Why a line could not be marked.
     private(set) var exampleProblem: String?
     private(set) var isGenerating = false
+    /// What the user says is wrong, for Fix (ADR 0016).
+    var fixComplaint = ""
+    /// Fix sends the errors' messages, which can quote the note, as What
+    /// Fix Sends shows them. On for each new request.
+    var includesErrorMessages = true
+    /// Fix sends the lines below and what the script made of them. Off
+    /// for each new request. Ticked, the lines start as the sample.
+    var includesLines = false {
+        didSet {
+            guard includesLines != oldValue else { return }
+            if includesLines, fixLines.isEmpty { fixLines = sampleToSend?.text ?? "" }
+            linesChanged()
+        }
+    }
+    /// The lines Fix sends when `includesLines`: the user's to change.
+    var fixLines = "" {
+        didSet { if fixLines != oldValue { linesChanged() } }
+    }
+    /// What the script made of `fixLines` in the script service, for the
+    /// script and lines it was run with; nil until that run is back.
+    private(set) var linesOutput: ScriptFixLines.Observed?
+    /// The script and lines `linesOutput` was made of.
+    @ObservationIgnored private var linesOutputFor: (script: String, lines: String)?
+    @ObservationIgnored private var linesRun: Task<Void, Never>?
     /// What the script runs on, in words.
     private(set) var target: String
     /// The script pane's share of the width (#285): the divider between
@@ -178,6 +202,7 @@ final class ScriptWorkbenchSession {
 
     private func scriptChanged() {
         if result != nil, !editedSinceRun { editedSinceRun = true }
+        if includesLines { linesChanged() }
     }
 
     // MARK: Starting points
@@ -301,6 +326,7 @@ final class ScriptWorkbenchSession {
         isClosed = true
         generating?.cancel()
         checking?.cancel()
+        linesRun?.cancel()
         onClose(script)
         if let noteWindowObserver { NotificationCenter.default.removeObserver(noteWindowObserver) }
         noteWindowObserver = nil
@@ -511,6 +537,111 @@ final class ScriptWorkbenchSession {
                 // reachable, or the settings are no longer the ones
                 // shown) has Generate disabled, with the reason, until it
                 // is asked again and the window shows where a request goes.
+                if case .unavailable(let reason) = failure {
+                    self.destination = nil
+                    self.unavailableReason = reason
+                    self.sampleSource = nil
+                    self.sampleToSend = nil
+                }
+            }
+        }
+    }
+
+    // MARK: Fix (ADR 0016)
+
+    /// The errors Fix may send: the last run's, while the script is the
+    /// one that run was of.
+    var fixErrors: [ScriptFixError] {
+        editedSinceRun ? [] : ScriptFix.errors(of: result)
+    }
+
+    /// The last run had errors, and the script has changed since: they are
+    /// not sent, and the window says to run again.
+    var fixErrorsAreStale: Bool {
+        editedSinceRun && !ScriptFix.errors(of: result).isEmpty
+    }
+
+    /// The lines and their output, when they are included and the output
+    /// on show is the current script's on the current lines.
+    private var shownLines: ScriptFixLines? {
+        guard includesLines, let linesOutput, let made = linesOutputFor,
+              made.script == script, made.lines == fixLines else { return nil }
+        return ScriptFixLines(input: fixLines, observed: linesOutput)
+    }
+
+    /// What Fix would send now, exactly as the window shows it; nil with no
+    /// destination.
+    var fixRequest: ScriptFixRequest? {
+        guard let destination else { return nil }
+        return ScriptFixRequest(script: script, errors: fixErrors, includesErrorMessages: includesErrorMessages,
+                                complaint: fixComplaint, instruction: instruction, examples: examples,
+                                lines: shownLines, destination: destination)
+    }
+
+    /// Why Fix cannot be pressed now, or nil when it can.
+    var fixProblem: String? {
+        guard let request = fixRequest, let destination else { return "No model is set up." }
+        if includesLines {
+            if fixLines.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return "Add the lines to send, or untick Include input and output."
+            }
+            if request.lines == nil { return "Waiting for what the script makes of the lines." }
+        }
+        return ScriptFix.problem(request, allowance: destination.allowance)
+    }
+
+    /// The lines or the script changed: what the script makes of the lines
+    /// is run again in the script service, after a pause for typing, and
+    /// Fix waits for it.
+    private func linesChanged() {
+        linesRun?.cancel()
+        linesOutput = nil
+        linesOutputFor = nil
+        guard includesLines, !isClosed, !fixLines.isEmpty else { return }
+        let source = script
+        let lines = fixLines
+        let request = ScriptRequest(scriptName: runName, source: source,
+                                    states: [ScriptState(selection: nil, fullText: lines)], timeLimit: timeLimit)
+        linesRun = Task { [weak self, runner = self.runner] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let response = await runner(request)
+            guard let self, !Task.isCancelled, !self.isClosed, self.script == source, self.fixLines == lines else { return }
+            self.linesOutput = ScriptFixLines.observed(response)
+            self.linesOutputFor = (source, lines)
+        }
+    }
+
+    /// The run of the script on the lines, for tests to wait on.
+    var linesRunTask: Task<Void, Never>? { linesRun }
+
+    /// The lines start again from the sample on show.
+    func resetFixLines() {
+        fixLines = sampleToSend?.text ?? ""
+    }
+
+    /// Asks the model to fix the script with what What Fix Sends shows, to
+    /// the destination it shows. The reply replaces the script as one edit
+    /// that the editor's Undo takes back, and does not run. The ticks are
+    /// set back for the next request: error messages on, lines off.
+    func fix() {
+        guard let generator, let destination, let request = fixRequest, fixProblem == nil,
+              generating == nil, !isClosed, editor != nil else { return }
+        isGenerating = true
+        generating = Task { [weak self] in
+            let answer = await ScriptFix.run(generator, request, allowance: destination.allowance)
+            guard let self else { return }
+            self.generating = nil
+            self.isGenerating = false
+            guard !self.isClosed else { return }
+            switch answer {
+            case .success(let fixed):
+                self.replaceScript(with: fixed)
+                self.includesErrorMessages = true
+                self.includesLines = false
+                self.notice = Notice(isError: false, text: "The fixed script is in the editor and has not run. Read it, then choose Run. Undo brings the old one back.")
+            case .failure(let failure):
+                if let message = failure.message { self.notice = Notice(isError: true, text: message) }
                 if case .unavailable(let reason) = failure {
                     self.destination = nil
                     self.unavailableReason = reason

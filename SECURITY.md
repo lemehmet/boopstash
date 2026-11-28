@@ -43,14 +43,14 @@ around that, and each point is enforceable rather than aspirational:
   reached through the system's iCloud service. The app does not contact it, or
   check your account, until you turn on Sync with iCloud, which is off by
   default. The other is described next, and is off by default too.
-- **A model you run yourself, if you set one up (ADR 0014).** Settings ▸
+- **A model you run yourself, if you set one up (ADR 0014, ADR 0016).** Settings ▸
   Model takes the address of an OpenAI-compatible model endpoint, on your Mac,
   on your network or wherever you say. It is empty by default; while it is
   empty the feature does not exist, no helper process is started and no
   request is made. BoopStash picks no service, ships no key and recommends no
   provider.
-  - *When a request is made.* Only when you press Generate in the script
-    workbench, or enter the address or press Refresh or Test in Settings, and
+  - *When a request is made.* Only when you press Generate or Fix in the
+    script workbench, or enter the address or press Refresh or Test in Settings, and
     only to the address you typed. Nothing at launch, in the background or on
     a timer. A redirect to another host is not followed.
   - *What a request carries.* Your instruction, the sample of the note the
@@ -61,7 +61,17 @@ around that, and each point is enforceable rather than aspirational:
     of the note, no other note, no title, and nothing that identifies you or
     your Mac: the other headers are fixed (`User-Agent: BoopStash`, without a
     version) and there are no cookies. Refresh sends the key and nothing
-    else. Test sends an instruction and a two-line sample of BoopStash's own,
+    else.
+  - *What Fix carries.* The script in the workbench's editor; the errors of
+    its last run, while the script is the one that ran, word for word as the
+    workbench shows them under What Fix Sends (an error message can quote
+    the note, so you can leave the messages out, and then only where each
+    error is in the script and that line of the script go); what you typed
+    under What's wrong?; your instruction and marked examples, if any; and,
+    only when you tick Include input and output, which is off for each
+    request, the lines shown there, which you can change, and what the
+    script made of them. Then the same fixed parts as Generate, with
+    BoopStash's own prompt for a fix. Nothing else of the note. Test sends an instruction and a two-line sample of BoopStash's own,
     none of your text.
   - *Which process makes it.* A separate sandboxed helper
     (`Contents/XPCServices/BoopStashModel.xpc`), whose entitlements are the

@@ -465,7 +465,9 @@ public struct ModelEndpointIndicator: Sendable, Hashable {
         symbol = isStrong ? Self.strongMark : Self.mark
         let sample = place == .workbench ? "the sample shown below" : "the sample the script workbench shows"
         let sent = "Generate sends your instruction, \(sample) and any lines you marked as examples"
-        let rest = "Nothing else of the note, and no other note, is sent."
+        // ADR 0016: Fix sends what its own section of the workbench shows.
+        let fixes = "Fix sends the script, the errors of its last run as the workbench shows them, what you say is wrong, your instruction and examples, and the lines and output it shows when you include them."
+        let rest = "\(fixes) Nothing else of the note, and no other note, is sent."
         switch locality {
         case .thisMac:
             details = "\(sent) to the model at \(host), on this Mac. \(rest)"

@@ -185,7 +185,7 @@ struct ModelEndpointTests {
     @Test func theMarkSaysWhatIsSentAndWhere() {
         let here = ModelEndpointIndicator(host: "localhost:8080", locality: .thisMac, place: .workbench)
         #expect(here.symbol == "△" && !here.isStrong)
-        #expect(here.details == "Generate sends your instruction, the sample shown below and any lines you marked as examples to the model at localhost:8080, on this Mac. Nothing else of the note, and no other note, is sent.")
+        #expect(here.details == "Generate sends your instruction, the sample shown below and any lines you marked as examples to the model at localhost:8080, on this Mac. Fix sends the script, the errors of its last run as the workbench shows them, what you say is wrong, your instruction and examples, and the lines and output it shows when you include them. Nothing else of the note, and no other note, is sent.")
         let near = ModelEndpointIndicator(host: "studio.local", locality: .localNetwork, place: .workbench)
         #expect(near.symbol == "△" && !near.isStrong && near.details.contains("studio.local, on your local network."))
         let far = ModelEndpointIndicator(host: "models.example", locality: .elsewhere, place: .workbench)

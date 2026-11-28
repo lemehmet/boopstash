@@ -115,6 +115,15 @@ public enum ModelChat {
         ]
     }
 
+    /// The two messages of a Fix request (ADR 0016): BoopStash's fixed
+    /// prompt for a fix, and the script with what went wrong.
+    public static func messages(for request: ScriptFixRequest) -> [Message] {
+        [
+            Message(role: "system", content: ScriptFixPrompt.instructions),
+            Message(role: "user", content: ScriptFixPrompt.request(for: request)),
+        ]
+    }
+
     /// The request body: the model, the messages, the generation settings
     /// in range, `stream` off, and the extra request fields beside them.
     /// Extra fields that are not a JSON object, or that name a field the
@@ -751,12 +760,23 @@ public struct ModelEndpointGenerator: ScriptGenerator {
     /// no longer gives that destination sends nothing: the text goes
     /// where the mark said, or nowhere.
     public func generate(_ request: ScriptGenerationRequest) async -> Result<String, ScriptGenerationFailure> {
+        await send(ModelChat.messages(for: request), shown: request.destination)
+    }
+
+    /// Fix (ADR 0016): the same request path as Generate, with Fix's two
+    /// messages.
+    public func fix(_ request: ScriptFixRequest) async -> Result<String, ScriptGenerationFailure> {
+        await send(ModelChat.messages(for: request), shown: request.destination)
+    }
+
+    private func send(_ messages: [ModelChat.Message], shown: ScriptGeneratorDestination?) async
+        -> Result<String, ScriptGenerationFailure> {
         let settings = await settings()
         guard case .ready(let address) = settings.state else {
             if case .incomplete(let reason) = settings.state { return .failure(.unavailable(reason)) }
             return .failure(.unavailable("No model is set up in Settings ▸ Model."))
         }
-        if let shown = request.destination, Self.availability(for: settings) != .available(shown) {
+        if let shown, Self.availability(for: settings) != .available(shown) {
             return .failure(.unavailable(Self.settingsChanged))
         }
         let key: String?
@@ -765,7 +785,7 @@ public struct ModelEndpointGenerator: ScriptGenerator {
         }
         let body: Data
         switch ModelChat.body(model: settings.model.trimmingCharacters(in: .whitespacesAndNewlines),
-                              messages: ModelChat.messages(for: request), settings: settings.generation) {
+                              messages: messages, settings: settings.generation) {
         case .success(let data): body = data
         case .failure(let refusal): return .failure(.unavailable(refusal.reason))
         }
