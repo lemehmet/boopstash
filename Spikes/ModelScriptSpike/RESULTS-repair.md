@@ -11,7 +11,9 @@ script written by hand). Measured on 2026-11-28 from macOS
 26.7.4 against the same self-hosted server and models as
 `RESULTS-endpoint.md`; the server's address is not recorded. Ten runs per
 case and variation, temperature 0.2, top-p 1.0, replies capped at 2,048
-tokens, 300 s per request.
+tokens, 300 s per request. No run hit a runner error: every one of the
+six runs exited 0, and each report's figures are of all its runs. (The
+reports below predate the report's "Runner errors" line, added in review.)
 
 | Model | Errors, `bare` | Errors, `with-io` | Errors, `no-task` | Wrong output, `bare` | Wrong output, `with-io` | Wrong output, `no-task` | Unchanged | Median s |
 |---|---|---|---|---|---|---|---|---|

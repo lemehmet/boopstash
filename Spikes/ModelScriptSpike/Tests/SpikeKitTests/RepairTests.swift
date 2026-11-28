@@ -65,6 +65,35 @@ import Testing
         #expect(RepairVariation.all.filter(\.showsInputAndOutput).map(\.id) == ["with-io"])
     }
 
+    @Test func aRunnerThatFailsIsTriedAgainBeforeItIsGivenUpOn() {
+        var calls = 0
+        let recovered = RepairPreparation.run {
+            calls += 1
+            return calls < 3 ? .runnerFailed("trap") : .finished(output: "x", errors: [])
+        }
+        #expect(recovered == .finished(output: "x", errors: []))
+        #expect(calls == 3)
+        calls = 0
+        #expect(RepairPreparation.run { calls += 1; return .runnerFailed("trap") } == .runnerFailed("trap"))
+        #expect(calls == Judge.runnerAttempts)
+        calls = 0
+        #expect(RepairPreparation.run { calls += 1; return .timedOut } == .timedOut)
+        #expect(calls == 1)
+    }
+
+    @Test func runsTheReportDoesNotScoreAreNamed() {
+        let none = RepairRunnerErrors(cells: [])
+        #expect(none.line == "Runner errors: 0.")
+        #expect(none.section.isEmpty)
+        let some = RepairRunnerErrors(cells: [.init(cell: "urls-syntax, bare", runs: 10, why: "the runner failed while the request was built: trap"),
+                                              .init(cell: "urls-unjoined, with-io", runs: 1, why: "exited\nwith 3")])
+        #expect(some.total == 11)
+        #expect(some.line.hasPrefix("Runner errors: 11 runs are not in the figures below"))
+        #expect(some.section == "\n## Runner errors\n\n| Cell | Runs not scored | Why |\n|---|---|---|\n"
+            + "| urls-syntax, bare | 10 | the runner failed while the request was built: trap |\n"
+            + "| urls-unjoined, with-io | 1 | exited⏎with 3 |\n")
+    }
+
     @Test func casesNeedTheRepairMode() {
         #expect(SpikeArguments.problem(in: ["--cases", "urls-syntax"]) == "--cases is for --repair, which was not given")
         #expect(SpikeArguments.problem(in: ["--repair", "--cases", "urls-syntax", "--variations", "with-io"]) == nil)

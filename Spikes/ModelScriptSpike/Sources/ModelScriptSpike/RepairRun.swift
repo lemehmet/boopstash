@@ -40,36 +40,60 @@ enum RepairRun {
     }
 
     /// The request for a case in a variation, built as the workbench would
-    /// build it: the errors are those of a run on the whole text.
-    static func prompt(_ repair: RepairCase, _ variation: RepairVariation) -> String? {
+    /// build it: the errors are those of a run on the whole text. On
+    /// failure, why the cell could not be prepared.
+    static func prompt(_ repair: RepairCase, _ variation: RepairVariation) -> Swift.Result<String, PreparationFailure> {
         var errors: [String] = []
         if repair.kind == .error {
-            guard case .finished(nil, let raised) = ScriptRunner.run(source: repair.script, text: repair.fixture.input, locate: true) else {
-                return nil
+            switch RepairPreparation.run({ ScriptRunner.run(source: repair.script, text: repair.fixture.input, locate: true) }) {
+            case .finished(nil, let raised): errors = raised
+            case .runnerFailed(let why): return .failure(.runner(why))
+            case .finished: return .failure(.notBroken("the broken script raised no error on the whole text"))
+            case .timedOut: return .failure(.notBroken("the broken script timed out on the whole text"))
             }
-            errors = raised
         }
         var sample: String?
         var seen: RepairObserved?
         if variation.showsInputAndOutput {
             sample = repair.sample
-            guard let result = observed(ScriptRunner.run(source: repair.script, text: repair.sample, locate: true)) else { return nil }
-            seen = result
+            let run = RepairPreparation.run({ ScriptRunner.run(source: repair.script, text: repair.sample, locate: true) })
+            if case .runnerFailed(let why) = run { return .failure(.runner(why)) }
+            seen = observed(run)
         }
-        return RepairPrompts.request(instruction: variation.includesTask ? repair.fixture.instruction : nil, script: repair.script, errors: errors,
-                                     complaint: repair.complaint, sample: sample, observed: seen)
+        return .success(RepairPrompts.request(instruction: variation.includesTask ? repair.fixture.instruction : nil, script: repair.script, errors: errors,
+                                     complaint: repair.complaint, sample: sample, observed: seen))
+    }
+
+    enum PreparationFailure: Error {
+        /// The runner failed on every attempt: nothing is known of the script.
+        case runner(String)
+        /// The case's script did not fail as its case says; the self-check
+        /// should have caught it.
+        case notBroken(String)
+
+        var words: String {
+            switch self {
+            case .runner(let why): "the runner failed while the request was built: \(why)"
+            case .notBroken(let why): why
+            }
+        }
     }
 
     static func measure(cases: [RepairCase], variations: [RepairVariation], runs: Int, endpoint: Endpoint?,
                         settings: String, dump: URL?) async -> (report: String, runnerErrors: Int) {
         var results: [String: [Result]] = [:]
+        var skipped: [String: String] = [:]
         var runnerErrors = 0
         let started = Date()
         for repair in cases {
             for variation in variations {
                 let key = "\(repair.id)|\(variation.id)"
-                guard let prompt = prompt(repair, variation) else {
-                    FileHandle.standardError.write(Data("\(key): the runner failed on the broken script; skipped\n".utf8))
+                let prompt: String
+                switch self.prompt(repair, variation) {
+                case .success(let built): prompt = built
+                case .failure(let failure):
+                    FileHandle.standardError.write(Data("\(key): skipped, \(failure.words)\n".utf8))
+                    skipped[key] = failure.words
                     runnerErrors += runs
                     continue
                 }
@@ -108,7 +132,7 @@ enum RepairRun {
             }
         }
         return (report(cases: cases, variations: variations, runs: runs, endpoint: endpoint, settings: settings,
-                       results: results, minutes: Date().timeIntervalSince(started) / 60), runnerErrors)
+                       results: results, skipped: skipped, minutes: Date().timeIntervalSince(started) / 60), runnerErrors)
     }
 
     static func median(_ values: [Double]) -> Double {
@@ -123,10 +147,27 @@ enum RepairRun {
     }
 
     static func report(cases: [RepairCase], variations: [RepairVariation], runs: Int, endpoint: Endpoint?, settings: String,
-                       results: [String: [Result]], minutes: Double) -> String {
+                       results: [String: [Result]], skipped: [String: String] = [:], minutes: Double) -> String {
         func scored(_ key: String) -> [Result] {
             (results[key] ?? []).filter { if case .runnerError = $0.outcome { false } else { true } }
         }
+        var unscored: [RepairRunnerErrors.Cell] = []
+        for repair in cases {
+            for variation in variations {
+                let key = "\(repair.id)|\(variation.id)"
+                if let why = skipped[key] {
+                    unscored.append(.init(cell: "\(repair.id), \(variation.id)", runs: runs, why: why))
+                    continue
+                }
+                let failed = (results[key] ?? []).compactMap { result -> String? in
+                    if case .runnerError(let why) = result.outcome { why } else { nil }
+                }
+                if let first = failed.first {
+                    unscored.append(.init(cell: "\(repair.id), \(variation.id)", runs: failed.count, why: first))
+                }
+            }
+        }
+        let runnerErrors = RepairRunnerErrors(cells: unscored)
         let system = ProcessInfo.processInfo.operatingSystemVersionString
         var report = """
         # Fixing a broken script: spike results
@@ -136,6 +177,7 @@ enum RepairRun {
         - `bare`: the task, the script and its error (with where it was raised and that line quoted) or the user's words. `with-io`: the same, plus some lines of the text and what the broken script made of them. `no-task`: `bare` without the task
         - A run passes when the fixed script's output on the fixture's whole input equals the expected text (trailing spaces aside)
         - "Unchanged" counts replies whose script is the broken one again
+        - \(runnerErrors.line)
         - Total time: \(String(format: "%.1f", minutes)) minutes
 
         | Case | Kind | Variation | Fixed | Unchanged | Median s | Failures |
@@ -145,6 +187,10 @@ enum RepairRun {
         for repair in cases {
             for variation in variations {
                 let done = scored("\(repair.id)|\(variation.id)")
+                if skipped["\(repair.id)|\(variation.id)"] != nil {
+                    report += "| \(repair.id) | \(repair.kind.rawValue) | \(variation.id) | not run | | | see Runner errors |\n"
+                    continue
+                }
                 report += "| \(repair.id) | \(repair.kind.rawValue) | \(variation.id) | \(done.filter(\.outcome.passed).count)/\(done.count) | \(done.filter(\.unchanged).count) | \(String(format: "%.1f", median(done.map(\.seconds)))) | \(tally(done.map(\.outcome))) |\n"
             }
         }
@@ -167,6 +213,6 @@ enum RepairRun {
                 report += "- **\(kind)** (\(group.count)):\n" + seen.map { "  - \($0)\n" }.joined()
             }
         }
-        return report
+        return report + runnerErrors.section
     }
 }

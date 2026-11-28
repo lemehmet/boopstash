@@ -50,6 +50,54 @@ public struct RepairCase: Sendable {
     }
 }
 
+/// Running the broken script while the request is built, before the model
+/// is asked anything. A runner failure says nothing about the script, so
+/// the run is tried again, as `Judge` does, before it is given up on.
+public enum RepairPreparation {
+    public static func run(_ attempt: () -> ScriptRun) -> ScriptRun {
+        var last = ScriptRun.runnerFailed("the runner was not started")
+        for _ in 0..<Judge.runnerAttempts {
+            last = attempt()
+            if case .runnerFailed = last { continue }
+            return last
+        }
+        return last
+    }
+}
+
+/// The repair report's account of runs it does not score: a cell whose
+/// request could not be built, and runs the runner failed on when it ran
+/// the reply. A report never shows fewer runs than it says without this.
+public struct RepairRunnerErrors: Sendable, Equatable {
+    public struct Cell: Sendable, Equatable {
+        public var cell: String
+        public var runs: Int
+        public var why: String
+        public init(cell: String, runs: Int, why: String) {
+            self.cell = cell
+            self.runs = runs
+            self.why = why
+        }
+    }
+
+    public var cells: [Cell]
+    public init(cells: [Cell]) { self.cells = cells }
+
+    public var total: Int { cells.reduce(0) { $0 + $1.runs } }
+
+    /// The header's line: the count alone when there are none.
+    public var line: String {
+        total == 0 ? "Runner errors: 0." : "Runner errors: \(total) runs are not in the figures below; see \"Runner errors\" at the end. Run those cells again before the report is used."
+    }
+
+    /// The section at the end, or nothing when there are none.
+    public var section: String {
+        guard !cells.isEmpty else { return "" }
+        return "\n## Runner errors\n\n| Cell | Runs not scored | Why |\n|---|---|---|\n"
+            + cells.map { "| \($0.cell) | \($0.runs) | \(Outcome.short($0.why)) |\n" }.joined()
+    }
+}
+
 /// What a request in the repair mode carries beside the script.
 public struct RepairVariation: Sendable, Hashable {
     public var id: String

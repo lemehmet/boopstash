@@ -68,9 +68,11 @@ gets no Fix: it is held to ADR 0013's bar, which it has not met.
 - **What a Fix request carries.** ADR 0014's list, for this request:
   - the script as the workbench's editor holds it when Fix is pressed;
   - the errors the workbench shows for the last run, each with its line
-    and column, and that line of the script quoted. Only when they are
-    the current script's: once the script is edited they are not sent, and
-    the workbench says to run it again to include them;
+    and column and that line of the script quoted when it has a place. An
+    error without one (a posted error, a thrown string) is sent as its
+    text alone; the spike measured only errors with a place. Only when
+    they are the current script's: once the script is edited they are not
+    sent, and the workbench says to run it again to include them;
   - what the user typed in "What's wrong?", and the instruction, if the
     workbench has one;
   - the lines the user marked as examples, with what each should become,
@@ -82,8 +84,20 @@ gets no Fix: it is held to ADR 0013's bar, which it has not met.
   and what is not the user's text, as ADR 0014 lists it: BoopStash's own
   fixed prompt for a fix (how a script is written and the request to fix
   it), the model's name, the generation settings, the user's extra
-  request fields and their key. Nothing else: not the rest of the note,
-  not the run's whole output, not the diff, no other note, no title.
+  request fields and their key. Nothing else: no other part of the note
+  is read for the request, not the run's whole output, not the diff, no
+  other note, no title.
+
+- **An error's text can quote the note, so it is shown as it is sent.**
+  The run that raised the errors ran on the whole note, or the selection,
+  and an error message is whatever the script or the engine made it:
+  `state.postError("no number in " + line)`, a thrown line, a parse error
+  that quotes the token it stopped at. So each error is listed in What Is
+  Sent word for word, as the sample is, and "Include error messages",
+  on for each new request, lets the user leave the messages out: then
+  only each error's place and its line of the script are sent, which are
+  the script's text, not the note's. Nothing is drawn from the note
+  through an error that the user has not been shown.
 
 - **The input lines are the user's to choose, and what is shown is what is
   sent.** They start as the sample Generate shows, and the user may remove
@@ -128,8 +142,9 @@ Fix.
   the App Store review notes and the project's `CLAUDE.md` change when Fix
   lands, not before: until then ADR 0014's list is true.
 - Review of changes: a Fix request that carries more than this ADR lists,
-  errors sent for a script they were not raised by, or input and output
-  sent without the user's tick, is a defect of the highest severity, as
+  errors sent for a script they were not raised by, an error message
+  sent that What Is Sent did not show or that the user left out, or input
+  and output sent without the user's tick, is a defect of the highest severity, as
   ADR 0014 says of Generate.
 - The fix prompt cannot say, as Generate's and the spike's do, that there
   is no `require`: a script written by hand may load a bundled library
