@@ -1069,6 +1069,66 @@ struct ScriptWorkbenchFlowTests {
         close(window, view)
     }
 
+    /// A fixer that answers only when the test lets it.
+    actor GatedFixer: ScriptGenerator {
+        private var gate: CheckedContinuation<Void, Never>?
+        private(set) var asked = false
+        func availability() async -> ScriptGeneratorAvailability {
+            .available(ScriptGeneratorDestination(summary: "a fake model"))
+        }
+        func generate(_ request: ScriptGenerationRequest) async -> Result<String, ScriptGenerationFailure> { .failure(.noScript) }
+        func fix(_ request: ScriptFixRequest) async -> Result<String, ScriptGenerationFailure> {
+            asked = true
+            await withCheckedContinuation { gate = $0 }
+            return .success(ScriptWorkbenchFlowTests.prefixing)
+        }
+        func answer() { gate?.resume(); gate = nil }
+        var waiting: Bool { gate != nil }
+    }
+
+    /// Basil on #317: a reply does not take the place of edits made while
+    /// it was out.
+    @Test func aFixReplyDoesNotWriteOverEditsMadeWhileItWasOut() async throws {
+        let (window, view) = host(Self.numbers)
+        let fixer = GatedFixer()
+        let session = await workbench(on: view, script: Self.broken, generator: fixer)
+        await session.run()
+        session.fix()
+        while await !fixer.waiting { try? await Task.sleep(for: .milliseconds(5)) }
+        setScript(session, Self.broken + "\n// mine\n")
+        await fixer.answer()
+        await session.generatingTask?.value
+        #expect(session.script == Self.broken + "\n// mine\n", "the user's edit stays")
+        #expect(session.notice?.isError == true && session.notice?.text.hasPrefix("The script changed while Fix was waiting") == true)
+        close(window, view)
+    }
+
+    /// Ivy on #317: with the lines ticked, a reply would be run for their
+    /// output on its own. It is not: the tick goes off before it goes in.
+    @Test func aModelsReplyIsNotRunForTheLines() async throws {
+        let (window, view) = host(Self.numbers)
+        let fake = FakeGenerator(answer: .success(Self.broken))
+        let session = await workbench(on: view, generator: fake)
+        session.includesLines = true
+        await session.linesRunTask?.value
+        #expect(session.linesOutput != nil)
+        session.instruction = "make links"
+        session.generate()
+        await session.generatingTask?.value
+        #expect(session.script == Self.broken)
+        #expect(!session.includesLines && session.linesOutput == nil, "the draft was not run")
+        await session.linesRunTask?.value
+        #expect(session.linesOutput == nil)
+
+        session.includesLines = true
+        await session.linesRunTask?.value
+        session.fixComplaint = "wrong"
+        session.fix()
+        await session.generatingTask?.value
+        #expect(!session.includesLines && session.linesOutput == nil, "nor was the fix")
+        close(window, view)
+    }
+
     @Test func aFailedFixLeavesTheScriptAndSaysWhy() async throws {
         let (window, view) = host(Self.numbers)
         let fake = FakeGenerator(answer: .failure(.noScript))

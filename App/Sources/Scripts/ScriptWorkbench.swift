@@ -529,6 +529,9 @@ final class ScriptWorkbenchSession {
             switch answer {
             case .success(let draft):
                 self.base = nil
+                // A model's reply runs only when the user runs it (ADR 0016):
+                // the lines' output is not made for it on its own.
+                self.includesLines = false
                 self.replaceScript(with: draft)
                 self.notice = Notice(isError: false, text: "A draft is in the editor and has not run. Read it, then choose Run.")
             case .failure(let failure):
@@ -636,9 +639,18 @@ final class ScriptWorkbenchSession {
             guard !self.isClosed else { return }
             switch answer {
             case .success(let fixed):
-                self.replaceScript(with: fixed)
-                self.includesErrorMessages = true
+                // Edits made while the request was out are the user's: the
+                // reply does not take their place.
+                guard self.script == request.script else {
+                    self.notice = Notice(isError: true, text: "The script changed while Fix was waiting for the model, so the fix was not put in. Choose Fix again to send the script as it is now.")
+                    return
+                }
+                // Off before the reply goes in: a model's reply runs only
+                // when the user runs it (ADR 0016), and the lines' output
+                // would run it.
                 self.includesLines = false
+                self.includesErrorMessages = true
+                self.replaceScript(with: fixed)
                 self.notice = Notice(isError: false, text: "The fixed script is in the editor and has not run. Read it, then choose Run. Undo brings the old one back.")
             case .failure(let failure):
                 if let message = failure.message { self.notice = Notice(isError: true, text: message) }
