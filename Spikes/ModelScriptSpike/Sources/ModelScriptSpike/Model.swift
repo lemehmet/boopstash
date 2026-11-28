@@ -32,6 +32,12 @@ struct ModelChat {
         guided = variation.guided
     }
 
+    /// A conversation with other instructions, free text: the repair mode's.
+    init(instructions: String) {
+        session = LanguageModelSession(model: SystemLanguageModel.default, instructions: instructions)
+        guided = false
+    }
+
     /// The reply as text: the `script` field under guided generation, the
     /// whole reply otherwise. The cap keeps a reply that never ends from
     /// holding up the run.

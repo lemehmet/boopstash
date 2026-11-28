@@ -63,6 +63,12 @@ final class EndpointChat {
                      "content": Prompts.instructions(variation.wording, guided: false, wholeText: variation.fullSample)]]
     }
 
+    /// A conversation with other instructions: the repair mode's.
+    init(endpoint: Endpoint, instructions: String) {
+        self.endpoint = endpoint
+        messages = [["role": "system", "content": instructions]]
+    }
+
     func ask(_ prompt: String) async throws -> String {
         messages.append(["role": "user", "content": prompt])
         var request = URLRequest(url: endpoint.completions, timeoutInterval: endpoint.timeout)

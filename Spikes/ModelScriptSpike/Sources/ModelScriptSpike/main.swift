@@ -19,6 +19,7 @@ func value(of flag: String) -> String? {
 
 let usage = """
 ModelScriptSpike [--runs N] [--fixtures id,id] [--variations id,id] [--out report.md] [--dump directory] [--selfcheck]
+                 [--repair [--cases id,id]]
                  [--endpoint URL --model NAME [--temperature T] [--top-p P] [--max-tokens N] [--timeout S] [--extra-body JSON]]
   --runs        runs per fixture and variation (default 10)
   --fixtures    \(Fixture.all.map(\.id).joined(separator: ", ")) (default all)
@@ -26,6 +27,9 @@ ModelScriptSpike [--runs N] [--fixtures id,id] [--variations id,id] [--out repor
   --out         also write the report to this file
   --dump        write every prompt-reply-outcome to this directory
   --selfcheck   check the fixtures and the runner without the model, then stop
+  --repair      measure fixing broken scripts instead of writing them; --variations are then
+                \(RepairVariation.all.map(\.id).joined(separator: ", ")) and --fixtures narrows the cases by fixture
+  --cases       with --repair: \(RepairCase.all.map(\.id).joined(separator: ", ")) (default all)
   --endpoint    measure a model behind an OpenAI-compatible API at this base URL, not the on-device one;
                 its key, if it needs one, is read from MODEL_SPIKE_API_KEY. The URL is not written to the report.
   --model       the model's name at that endpoint (required with --endpoint)
@@ -83,12 +87,16 @@ for probe in Probe.all {
         selfCheckFailed = true
     }
 }
+for problem in RepairRun.selfCheck() {
+    say("self-check: repair case \(problem)")
+    selfCheckFailed = true
+}
 if !ScriptRunner.sandboxHolds() {
     say("self-check: the script runner's sandbox did not refuse a file read and a socket")
     selfCheckFailed = true
 }
 if selfCheckFailed { exit(1) }
-say("self-check passed: \(Fixture.all.count) reference scripts, \(Probe.all.count) failure probes, the runner's sandbox holds")
+say("self-check passed: \(Fixture.all.count) reference scripts, \(Probe.all.count) failure probes, \(RepairCase.all.count) repair cases, the runner's sandbox holds")
 if arguments.contains("--selfcheck") { exit(0) }
 
 // MARK: The measurement
@@ -115,6 +123,34 @@ if let endpoint {
 }
 
 let runsPerCell = value(of: "--runs").flatMap(Int.init) ?? 10
+
+if arguments.contains("--repair") {
+    let fixtureIDs = value(of: "--fixtures")?.split(separator: ",").map(String.init)
+    let caseIDs = value(of: "--cases")?.split(separator: ",").map(String.init)
+    let variationIDs = value(of: "--variations")?.split(separator: ",").map(String.init)
+    let cases = RepairCase.all.filter { (caseIDs?.contains($0.id) ?? true) && (fixtureIDs?.contains($0.fixture.id) ?? true) }
+    let variations = RepairVariation.all.filter { variationIDs?.contains($0.id) ?? true }
+    guard !cases.isEmpty, !variations.isEmpty else {
+        say("Nothing to measure: no repair case or no variation is left of what was asked for.")
+        exit(2)
+    }
+    let dump = value(of: "--dump").map { URL(fileURLWithPath: $0) }
+    if let dump { try? FileManager.default.createDirectory(at: dump, withIntermediateDirectories: true) }
+    let settings = endpoint.map { ChatCompletion.settingsLine(temperature: $0.temperature, topP: $0.topP, maxTokens: $0.maxTokens,
+                                                              timeout: $0.timeout, extra: $0.extraBody) }
+        ?? "default sampling, replies capped at 1500 tokens"
+    let (report, runnerErrors) = await RepairRun.measure(cases: cases, variations: variations, runs: runsPerCell,
+                                                         endpoint: endpoint, settings: settings, dump: dump)
+    print(report)
+    if let out = value(of: "--out") {
+        do { try report.write(toFile: out, atomically: true, encoding: .utf8) } catch { say("could not write \(out): \(error.localizedDescription)") }
+    }
+    if runnerErrors > 0 {
+        say("\(runnerErrors) runs were not scored: the script runner failed on them.")
+        exit(3)
+    }
+    exit(0)
+}
 let fixtureIDs = value(of: "--fixtures")?.split(separator: ",").map(String.init)
 let variationIDs = value(of: "--variations")?.split(separator: ",").map(String.init)
 let fixtures = Fixture.all.filter { fixtureIDs?.contains($0.id) ?? true }
