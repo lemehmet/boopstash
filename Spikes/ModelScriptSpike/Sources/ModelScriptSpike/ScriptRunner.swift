@@ -19,6 +19,11 @@ enum ScriptRunner {
     struct Request: Codable {
         var source: String
         var text: String
+        /// Errors end with where they were raised, " (line L, column C)",
+        /// as the script service writes them since #309. The repair mode
+        /// asks for it; the generation runs do not, so their retry is
+        /// worded as it was measured.
+        var locate: Bool? = nil
     }
 
     struct Response: Codable {
@@ -30,7 +35,7 @@ enum ScriptRunner {
     /// still running at the time limit. A child that could not be started,
     /// or that ended without a result, is the runner's failure and is
     /// reported as that, never as the script's error.
-    static func run(source: String, text: String) -> ScriptRun {
+    static func run(source: String, text: String, locate: Bool = false) -> ScriptRun {
         let child = Process()
         child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
         child.arguments = ["--run-script"]
@@ -46,7 +51,7 @@ enum ScriptRunner {
             child.terminate()
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeLimit, execute: watchdog)
-        let request = (try? JSONEncoder().encode(Request(source: source, text: text))) ?? Data()
+        let request = (try? JSONEncoder().encode(Request(source: source, text: text, locate: locate))) ?? Data()
         try? input.fileHandleForWriting.write(contentsOf: request)
         try? input.fileHandleForWriting.close()
         let data = output.fileHandleForReading.readDataToEndOfFile()
@@ -134,9 +139,21 @@ enum ScriptRunner {
     static func execute(_ request: Request, in context: JSContext) -> Response {
         let state = SpikeState(text: request.text)
         context.exceptionHandler = { _, exception in
-            state.errors.append(exception?.toString() ?? "Unknown error")
+            var message = exception?.toString() ?? "Unknown error"
+            if request.locate == true, let exception,
+               let line = exception.objectForKeyedSubscript("line"), line.isNumber {
+                // A syntax error has a line and no column; the service says column 1 then.
+                let column = exception.objectForKeyedSubscript("column").flatMap { $0.isNumber ? Int($0.toInt32()) : nil } ?? 1
+                message += ScriptErrorPlace.suffix(line: Int(line.toInt32()), column: max(column, 1))
+            }
+            state.errors.append(message)
         }
-        context.evaluateScript(request.source)
+        // A source URL is what gives a syntax error its line, as in the service.
+        if request.locate == true {
+            context.evaluateScript(request.source, withSourceURL: URL(string: "boop://script"))
+        } else {
+            context.evaluateScript(request.source)
+        }
         guard state.errors.isEmpty else { return Response(output: nil, errors: state.errors) }
         guard let main = context.objectForKeyedSubscript("main"), !main.isUndefined else {
             return Response(output: nil, errors: ["The script has no main function."])

@@ -6,14 +6,14 @@ import Foundation
 /// on-device model and report it under the name asked for.
 public enum SpikeArguments {
     /// Options that stand alone.
-    static let switches: Set<String> = ["--selfcheck", "--help"]
+    static let switches: Set<String> = ["--selfcheck", "--help", "--repair"]
     /// Options for the endpoint mode only, each with a value.
     static let endpointOnly = ["--model", "--temperature", "--top-p", "--max-tokens", "--timeout", "--extra-body"]
     /// The longest `--timeout`, a day. A limit has to fit the clock: a
     /// number such as 1e30 is finite and cannot be slept for.
     public static let longestTimeout: Double = 86_400
     /// Every option that takes a value.
-    static let valued: Set<String> = Set(["--runs", "--fixtures", "--variations", "--out", "--dump", "--endpoint"] + endpointOnly)
+    static let valued: Set<String> = Set(["--runs", "--fixtures", "--variations", "--out", "--dump", "--endpoint", "--cases"] + endpointOnly)
 
     /// The value that follows `flag`, or nil when the flag is absent.
     public static func value(of flag: String, in arguments: [String]) -> String? {
@@ -39,6 +39,7 @@ public enum SpikeArguments {
         }
         func value(_ flag: String) -> String? { self.value(of: flag, in: arguments) }
 
+        if seen.contains("--cases"), !seen.contains("--repair") { return "--cases is for --repair, which was not given" }
         if let runs = value("--runs"), (Int(runs) ?? 0) < 1 { return "--runs needs a whole number of at least 1" }
         guard let endpoint = value("--endpoint") else {
             if let stray = endpointOnly.first(where: seen.contains) { return "\(stray) is for --endpoint, which was not given" }

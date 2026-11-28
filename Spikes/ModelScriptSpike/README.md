@@ -82,6 +82,35 @@ themselves is held against ADR 0013's bar; the results so far are in
 - The script still runs in the spike's sandboxed child; only the spike
   itself talks to the endpoint.
 
+## Fixing a broken script (`--repair`)
+
+`--repair` measures the other half of the workbench's model use: given a
+script that is broken, can the model fix it? It is the evidence for a Fix
+button; the results are in `RESULTS-repair.md`.
+
+- Nine cases (`SpikeKit/Repair.swift`), each a made-up script on one of the
+  fixtures above, broken one way. Five raise an error (a syntax error,
+  Python's `join`, a `const` reassigned, a match used without a check, a
+  misspelled name); four run and write the wrong text (an array not
+  joined, a rule too narrow, a last row never written, a comment taken for
+  a row) and come with the user's words for what is wrong.
+- Two variations. `bare` sends the task, the script and its error (as the
+  script service reports it since #309, ending in "(line L, column C)",
+  with that line of the script quoted) or the user's words. `with-io` adds
+  some lines of the text and what the broken script made of them: the
+  fixture's short sample, or, where that does not show the problem, the
+  lines a user would keep to show it.
+- Each run is one request in a new conversation, judged as a generated
+  script is: run on the fixture's whole input and compared with the
+  expected text. There is no retry. "Unchanged" counts replies that send
+  the broken script back.
+- `--cases id,id` narrows the cases, `--fixtures` narrows them by fixture
+  and `--variations` takes `bare` and `with-io`. The endpoint options are
+  as above; without `--endpoint` the on-device model is asked.
+- The self-check also checks each case: an error case's script must raise
+  an error that says where, a logic case's must run and write the wrong
+  text.
+
 ## What it does
 
 For each run it starts a new `LanguageModelSession` on
