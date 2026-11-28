@@ -15,10 +15,14 @@ import Foundation
 /// and nowhere else: it runs only when the user chooses Run, in the script
 /// service (ADR 0007), and reaches the note only through Keep.
 ///
-/// A generator may send the instruction, the sample and the marked
-/// examples to where the user configured it to (ADR 0014), and says where
-/// in its destination: this Mac, the local network or elsewhere, which
-/// the workbench shows as a warning mark beside Generate. Sending them
+/// A generator may send to where the user configured it to, and says where
+/// in its destination: this Mac, the local network or elsewhere, which the
+/// workbench shows as a warning mark beside Generate and Fix. For
+/// `generate`, the instruction, the sample and the marked examples (ADR
+/// 0014). For `fix` (ADR 0016), the script; the last run's errors while the
+/// script is the one that ran, their messages only when the user keeps
+/// them; the user's words; the instruction and examples; and, only when
+/// ticked, the lines shown and the script's output on them. Sending them
 /// anywhere the user did not configure, or sending anything else, needs
 /// its own ADR first.
 public protocol ScriptGenerator: Sendable {
