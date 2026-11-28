@@ -56,10 +56,14 @@ public struct RepairVariation: Sendable, Hashable {
     /// The request also shows some lines of the text and what the broken
     /// script made of them: the workbench's "Include input and output".
     public var showsInputAndOutput: Bool
+    /// The request names the task the script was written for. A script
+    /// the user wrote by hand has none; `no-task` measures that.
+    public var includesTask = true
 
     public static let all = [
         RepairVariation(id: "bare", showsInputAndOutput: false),
         RepairVariation(id: "with-io", showsInputAndOutput: true),
+        RepairVariation(id: "no-task", showsInputAndOutput: false, includesTask: false),
     ]
 }
 

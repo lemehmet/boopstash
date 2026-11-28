@@ -105,7 +105,7 @@ button; the results are in `RESULTS-repair.md`.
   expected text. There is no retry. "Unchanged" counts replies that send
   the broken script back.
 - `--cases id,id` narrows the cases, `--fixtures` narrows them by fixture
-  and `--variations` takes `bare` and `with-io`. The endpoint options are
+  and `--variations` takes `bare`, `with-io` and `no-task` (`bare` without the task: a script written by hand has none). The endpoint options are
   as above; without `--endpoint` the on-device model is asked.
 - The self-check also checks each case: an error case's script must raise
   an error that says where, a logic case's must run and write the wrong

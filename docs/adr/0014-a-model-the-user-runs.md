@@ -1,6 +1,7 @@
 # ADR 0014 — A model the user runs themselves may write scripts
 
-- **Status:** Accepted (2026-11-25); implemented by #269, which amended it (see the end)
+- **Status:** Accepted (2026-11-25); implemented by #269, which amended it (see the end);
+  amended by ADR 0016 (2026-11-28): a Fix request carries more, as that ADR lists
 - **Deciders:** boopstash maintainers
 - **Amends:** ADR 0001 (privacy baseline) and ADR 0013 (model-written scripts)
 - **Evidence:** `Spikes/ModelScriptSpike/RESULTS-endpoint.md` (added by #275)

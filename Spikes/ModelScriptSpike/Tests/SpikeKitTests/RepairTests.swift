@@ -59,6 +59,12 @@ import Testing
         }
     }
 
+    @Test func onlyNoTaskLeavesTheTaskOut() {
+        #expect(RepairVariation.all.map(\.id) == ["bare", "with-io", "no-task"])
+        #expect(RepairVariation.all.filter { !$0.includesTask }.map(\.id) == ["no-task"])
+        #expect(RepairVariation.all.filter(\.showsInputAndOutput).map(\.id) == ["with-io"])
+    }
+
     @Test func casesNeedTheRepairMode() {
         #expect(SpikeArguments.problem(in: ["--cases", "urls-syntax"]) == "--cases is for --repair, which was not given")
         #expect(SpikeArguments.problem(in: ["--repair", "--cases", "urls-syntax", "--variations", "with-io"]) == nil)

@@ -56,7 +56,7 @@ enum RepairRun {
             guard let result = observed(ScriptRunner.run(source: repair.script, text: repair.sample, locate: true)) else { return nil }
             seen = result
         }
-        return RepairPrompts.request(instruction: repair.fixture.instruction, script: repair.script, errors: errors,
+        return RepairPrompts.request(instruction: variation.includesTask ? repair.fixture.instruction : nil, script: repair.script, errors: errors,
                                      complaint: repair.complaint, sample: sample, observed: seen)
     }
 
@@ -133,7 +133,7 @@ enum RepairRun {
 
         - \(endpoint.map { "Model `\($0.model)` behind an OpenAI-compatible endpoint (a self-hosted server; its address is not recorded), measured from macOS \(system)" } ?? "macOS \(system), on-device model `SystemLanguageModel.default`")
         - \(runs) runs per case and variation, a new conversation each run, one request and no retry, \(settings)
-        - `bare`: the task, the script and its error (with where it was raised and that line quoted) or the user's words. `with-io`: the same, plus some lines of the text and what the broken script made of them
+        - `bare`: the task, the script and its error (with where it was raised and that line quoted) or the user's words. `with-io`: the same, plus some lines of the text and what the broken script made of them. `no-task`: `bare` without the task
         - A run passes when the fixed script's output on the fixture's whole input equals the expected text (trailing spaces aside)
         - "Unchanged" counts replies whose script is the broken one again
         - Total time: \(String(format: "%.1f", minutes)) minutes
