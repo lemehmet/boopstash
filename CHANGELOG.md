@@ -6,6 +6,21 @@ breaking changes may land in a minor release.
 
 ## Unreleased
 
+### New
+
+- **Mac: Help ▸ Check for Updates… opens the releases page.** The page
+  on GitHub lists each version with its notes; it opens in the browser,
+  and the app itself makes no request (ADR 0001). A copy from the App
+  Store or TestFlight, which the store updates, does not show the item.
+
+### Fixed
+
+- **Mac: ⌘Z after the Fix lines box went no longer crashes.** The box for
+  the lines Fix sends kept its undo steps on the window's stack, which
+  outlives it, so Undo after unticking Include input and output could
+  call into the freed box: the 0.5.0 crash (#307) by another way. The box
+  now keeps its steps itself, as the note and script editors do.
+
 ## v0.5.2 — 2026-11-28
 
 ### New

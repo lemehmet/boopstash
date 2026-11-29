@@ -1,6 +1,8 @@
 {
   "appStoreSince": { "mac": "0.3.0", "ios": "0.3.0" },
   "unreleased": [
+    { "on": "mac", "text": "Help ▸ Check for Updates… opens the releases page on GitHub in your browser. The App Store version is updated by the store and has no such item." },
+    { "on": "mac", "text": "Undo after the box of lines for Fix closed no longer crashes." }
   ],
   "releases": [
     {

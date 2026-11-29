@@ -220,6 +220,18 @@ import Testing
             == "https://github.com/lemehmet/boopstash/blob/main/LICENSE")
     }
 
+    // MARK: Check for Updates
+
+    /// The item opens the repository's releases page, with nothing in the
+    /// address, and only a copy the store does not update offers it.
+    @Test func checkForUpdatesOpensTheReleasesPageOutsideTheStore() {
+        #expect(HelpPage.releasesURL.absoluteString == "https://github.com/lemehmet/boopstash/releases")
+        #expect(HelpPage.releasesURL.query == nil)
+        #expect(!ProblemReport.Distribution.appStore.findsUpdatesOnGitHub)
+        #expect(ProblemReport.Distribution.developerID.findsUpdatesOnGitHub)
+        #expect(ProblemReport.Distribution.debug.findsUpdatesOnGitHub)
+    }
+
     // MARK: Pictures
 
     /// A badge or a screenshot the README may gain is named, never loaded,

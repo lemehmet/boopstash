@@ -416,11 +416,8 @@ private struct WorkbenchFixLines: View {
                 Button("Start from the Sample") { session.resetFixLines() }
                     .disabled(session.isGenerating)
             }
-            TextEditor(text: $session.fixLines)
-                .font(.system(.caption, design: .monospaced))
+            FixLinesEditor(text: $session.fixLines, isEnabled: !session.isGenerating)
                 .frame(height: 80)
-                .disabled(session.isGenerating)
-                .accessibilityLabel("The lines Fix sends")
             Text("What the script makes of them:").foregroundStyle(.secondary)
             WorkbenchFixOutput(output: session.linesOutput)
         }
