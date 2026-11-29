@@ -15,6 +15,10 @@ breaking changes may land in a minor release.
 
 ### Fixed
 
+- **Text in images is read where Vision's accurate recogniser cannot
+  load.** Its model is compiled for the machine's hardware, which fails on
+  a macOS 27 virtual machine; the fast recogniser, which still reads,
+  is now tried next instead of the image giving no text.
 - **Mac: ⌘Z after the Fix lines box went no longer crashes.** The box for
   the lines Fix sends kept its undo steps on the window's stack, which
   outlives it, so Undo after unticking Include input and output could

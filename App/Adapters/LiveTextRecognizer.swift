@@ -11,10 +11,9 @@ enum LiveTextRecognizer {
     /// tab apart. Nil when the image cannot be read; an image with no text
     /// gives "".
     static func text(in data: Data) async -> String? {
-        var request = RecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
-        guard let observations = try? await request.perform(on: data) else { return nil }
+        var read = await observations(in: data, level: .accurate)
+        if read == nil { read = await observations(in: data, level: .fast) }
+        guard let observations = read else { return nil }
         // Vision's boxes are fractions of the width and of the height, from
         // the bottom left. Rows need one unit for both axes and y downwards,
         // so they are scaled to the picture; without its size, a square.
@@ -25,6 +24,18 @@ enum LiveTextRecognizer {
             return TextObservation(text: text, box: CGRect(x: box.minX * size.width, y: (1 - box.maxY) * size.height,
                                                            width: box.width * size.width, height: box.height * size.height))
         })
+    }
+
+    /// What Vision reads at `level`, or nil when it fails. The accurate
+    /// recogniser's model is compiled for the machine's hardware, and that
+    /// can fail where the fast one still reads (a macOS 27 virtual machine
+    /// does), so `text(in:)` tries the fast one next rather than reading
+    /// nothing. A picture Vision cannot open fails at both.
+    private static func observations(in data: Data, level: RecognizeTextRequest.RecognitionLevel) async -> [RecognizedTextObservation]? {
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = level
+        request.usesLanguageCorrection = true
+        return try? await request.perform(on: data)
     }
 
     /// The picture's size as it is shown: a photo stored on its side has
