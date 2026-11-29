@@ -44,8 +44,13 @@ defaults:
 jobs:
   lane:
     name: ${{ inputs.platform }} ${{ inputs.lane }}
-    runs-on: macos-26
+    # Xcode 27, pinned: the App Store takes only builds made with the iOS 27
+    # SDK or later from April 2027 (ITMS-90725), and the macos-26 image stops
+    # at Xcode 26.6. Deployment targets stay macOS 26 / iOS 26.
+    runs-on: xcode-27
     timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
         with:
