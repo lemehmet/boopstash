@@ -125,6 +125,11 @@ public enum HelpPage {
     /// README is read there. Those files are not in the app.
     public static let linkBase = URL(string: "https://github.com/lemehmet/boopstash/blob/main/")!
 
+    /// Where Help ▸ Check for Updates… sends the user: the releases page,
+    /// opened in the browser. The app asks nothing of the network itself
+    /// (ADR 0001); the page lists each version with its notes.
+    public static let releasesURL = URL(string: "https://github.com/lemehmet/boopstash/releases")!
+
     /// The page `platform` shows of the README, or nil when the file is
     /// missing, unreadable or blank, or nothing of it is for the platform:
     /// the page then says so instead of showing nothing.

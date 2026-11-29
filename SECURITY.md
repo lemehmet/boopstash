@@ -109,7 +109,10 @@ around that, and each point is enforceable rather than aspirational:
   note to the clipboard and asks the system to open
   `https://github.com/lemehmet/boopstash/issues/new` in your browser, with
   nothing in the URL. The app makes no request itself; what reaches GitHub
-  is what you paste and submit there.
+  is what you paste and submit there. Help ▸ Check for Updates… (not in
+  the App Store version) likewise only asks the system to open
+  `https://github.com/lemehmet/boopstash/releases` in your browser: the app
+  never looks for a newer version itself.
 - **The clipboard is read only when you ask.** No background polling. Paste,
   a menu item, a Services invocation, a drop or the capture hotkey are the only
   triggers.

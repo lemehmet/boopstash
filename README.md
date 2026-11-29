@@ -78,7 +78,8 @@ access and can't read files you name; it only reads what is piped in.
   that encryption is end to end: only your devices hold the keys, and Apple
   cannot read your notes. Without it, iCloud uses keys Apple can access, as it
   does for most iCloud data. If you sync, consider turning it on.
-- No analytics, no crash reporting service, no update checks.
+- No analytics, no crash reporting service, no update checks. Help ▸ Check
+  for Updates… only opens the releases page in your browser.
 - Titles, search by meaning and text in images run on your device, with
   Apple's frameworks and a small bundled model. Nothing is sent to a cloud
   model.

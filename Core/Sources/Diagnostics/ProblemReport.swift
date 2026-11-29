@@ -12,6 +12,11 @@ public struct ProblemReport: Equatable, Sendable {
         case appStore = "App Store"
         case developerID = "Developer ID (Homebrew)"
         case debug = "Debug build"
+
+        /// Whether a newer version is found on the GitHub releases page
+        /// (Help ▸ Check for Updates…). An App Store or TestFlight copy is
+        /// updated by the store, so it does not offer the page.
+        public var findsUpdatesOnGitHub: Bool { self != .appStore }
     }
 
     /// Sync with iCloud as it stood.

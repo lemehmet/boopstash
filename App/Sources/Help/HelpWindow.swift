@@ -1,3 +1,4 @@
+import AppKit
 import BoopstashCore
 import SwiftUI
 
@@ -17,6 +18,11 @@ struct HelpCommands: Commands {
             // A single-window scene: chosen again, it comes forward.
             Button(HelpWindow.title) { openWindow(id: HelpWindow.windowID) }
                 .keyboardShortcut("?", modifiers: .command)
+            // The releases page in the browser: the app itself asks the
+            // network nothing (ADR 0001). The store updates its own copies.
+            if LiveDiagnostics.distribution.findsUpdatesOnGitHub {
+                Button("Check for Updates…") { NSWorkspace.shared.open(HelpPage.releasesURL) }
+            }
         }
     }
 }
