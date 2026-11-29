@@ -36,6 +36,17 @@ struct FixLinesEditor: NSViewRepresentable {
         view.isAutomaticDashSubstitutionEnabled = false
         view.isAutomaticTextReplacementEnabled = false
         view.isAutomaticSpellingCorrectionEnabled = false
+        view.isAutomaticLinkDetectionEnabled = false
+        view.isAutomaticDataDetectionEnabled = false
+        view.isAutomaticTextCompletionEnabled = false
+        view.smartInsertDeleteEnabled = false
+        view.isContinuousSpellCheckingEnabled = false
+        view.isGrammarCheckingEnabled = false
+        view.inlinePredictionType = .no
+        view.mathExpressionCompletionType = .no
+        // Privacy (ADR 0001, ADR 0006): the lines are the note's, and
+        // Writing Tools may leave the device.
+        view.writingToolsBehavior = .none
         view.string = text
         view.delegate = context.coordinator
         view.setAccessibilityLabel("The lines Fix sends")
@@ -75,21 +86,37 @@ struct FixLinesEditor: NSViewRepresentable {
 ///
 /// An undone step does not always tell the delegate the text changed, so
 /// the view tells it after each: the session then holds, and Fix sends,
-/// the lines the box shows.
+/// the lines the box shows. While the box cannot be edited (a request is
+/// out, with the lines it showed), Undo and Redo change nothing either.
+///
+/// Edit ▸ Substitutions is refused as in the script editor: the lines go
+/// as they are, not as the system would rewrite them.
 final class FixLinesTextView: NSTextView {
     private let ownUndoManager = UndoManager()
     override var undoManager: UndoManager? { ownUndoManager }
     @objc func undo(_ sender: Any?) {
+        guard isEditable else { return }
         ownUndoManager.undo()
         didChangeText()
     }
     @objc func redo(_ sender: Any?) {
+        guard isEditable else { return }
         ownUndoManager.redo()
         didChangeText()
     }
 
+    override func toggleAutomaticQuoteSubstitution(_ sender: Any?) {}
+    override func toggleAutomaticDashSubstitution(_ sender: Any?) {}
+    override func toggleAutomaticTextReplacement(_ sender: Any?) {}
+    override func toggleAutomaticSpellingCorrection(_ sender: Any?) {}
+    override func toggleAutomaticLinkDetection(_ sender: Any?) {}
+    override func toggleAutomaticDataDetection(_ sender: Any?) {}
+    override func toggleSmartInsertDelete(_ sender: Any?) {}
+    override func toggleAutomaticTextCompletion(_ sender: Any?) {}
+
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        if let undoes = ownUndoManager.validatesUndoOrRedo(item) { return undoes }
+        if let action = item.action, ScriptTextView.refusedToggles.contains(action) { return false }
+        if let undoes = ownUndoManager.validatesUndoOrRedo(item) { return undoes && isEditable }
         return super.validateUserInterfaceItem(item)
     }
 }

@@ -78,4 +78,43 @@ struct FixLinesEditorTests {
         #expect(host.window.undoManager?.canUndo == false)
         host.close()
     }
+
+    /// While a request is out the box is locked, Undo included: the lines
+    /// the request carries stay the ones What Fix Sends shows.
+    @Test func aBoxThatCannotBeEditedShowsItsLinesAndUndoesNothing() throws {
+        let model = Model("one")
+        let host = Host(model) { FixLinesEditor(text: $0, isEnabled: true) }
+        let view = try #require(host.textView(FixLinesTextView.self))
+        #expect(host.window.makeFirstResponder(view))
+        view.insertText(" two", replacementRange: NSRange(location: 3, length: 0))
+        view.isEditable = false
+        let undo = NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        #expect(!view.validateUserInterfaceItem(undo))
+        view.undo(nil)
+        #expect(view.string == "one two" && model.text == "one two")
+        host.close()
+
+        let locked = Host(Model("kept")) { FixLinesEditor(text: $0, isEnabled: false) }
+        let lockedView = try #require(locked.textView(FixLinesTextView.self))
+        #expect(!lockedView.isEditable && lockedView.string == "kept")
+        locked.close()
+    }
+
+    /// The lines are the note's: none of them goes to Writing Tools, and
+    /// Edit ▸ Substitutions cannot rewrite them before they are sent.
+    @Test func theBoxKeepsSubstitutionsAndWritingToolsOff() throws {
+        let host = Host(Model("one")) { FixLinesEditor(text: $0, isEnabled: true) }
+        let view = try #require(host.textView(FixLinesTextView.self))
+        #expect(view.writingToolsBehavior == .none)
+        for action in ScriptTextView.refusedToggles {
+            let item = NSMenuItem(title: "", action: action, keyEquivalent: "")
+            #expect(!view.validateUserInterfaceItem(item), "\(action)")
+            view.perform(action, with: nil)
+        }
+        #expect(!view.isAutomaticQuoteSubstitutionEnabled && !view.isAutomaticDashSubstitutionEnabled)
+        #expect(!view.isAutomaticTextReplacementEnabled && !view.isAutomaticSpellingCorrectionEnabled)
+        #expect(!view.isAutomaticLinkDetectionEnabled && !view.isAutomaticDataDetectionEnabled)
+        #expect(!view.smartInsertDeleteEnabled && !view.isAutomaticTextCompletionEnabled)
+        host.close()
+    }
 }
