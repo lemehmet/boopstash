@@ -66,6 +66,43 @@ be a rich-text or full markdown editor.
   (`TextFind`); the search runs off the main thread, as the formatters
   do, with a cap of 20,000 matches.
 
+- **Table selection is asked for, and a selection of whole cells copies
+  as cells** (added 2026-12-04). The need is copying a column out of a
+  table in a note's source. The body stays markdown source and ordinary
+  selection stays as it is: nothing about a table is inferred while the
+  user selects text the usual way.
+  - **What a table is:** a Markdown pipe table (a header, a `| --- |` line
+    with as many cells, and the lines with a pipe under it; `\|` is text,
+    and a pipe in a code span separates, as on GitHub and in the preview),
+    or a run of lines with tabs between their fields, which is what Copy
+    Text from Image and a paste from a spreadsheet leave. Box-drawn and
+    psql tables become Markdown through Clean Up Pasted Text first; CSV is
+    not recognised, since prose with commas would be.
+  - **Selecting:** Edit ▸ Table has Select Cell, Select Row, Select Column
+    and Select Table, which grow the selection to the cells, rows or
+    columns it touches. Edit ▸ Table ▸ Drag Selects Cells, off by default,
+    makes a drag inside a table select whole cells, a double click a cell
+    and a Shift click the cells from where the last one began; a plain
+    click still places the caret, and outside a table, or with ⌘, ⌥ or ⌃
+    held, the mouse does what it always did. None has a key in a preset;
+    all five are commands `keybindings.json` can bind.
+  - **The selection is AppKit's own,** one range for each cell's text, so
+    there is no overlay and typing, Cut and Delete act on it as on any
+    selection. A selection of several ranges cannot hold an empty one, so
+    a cell without text is not in it; the editor remembers the rectangle
+    it selected, and Copy uses it while it is still exactly what is
+    selected.
+  - **Copy, Cut and a drag of the selection** write the cells when the
+    selection is exactly the text of a rectangle of cells of one table,
+    however it was made, and what AppKit writes otherwise. One column is a
+    cell on each line, as it stands. Several columns are joined by tabs
+    (the default, which a spreadsheet pastes as cells) or by commas, set
+    in Settings ▸ Editor ▸ Tables; with commas a field with a comma or a
+    quote in it is quoted. The `| --- |` line is never copied.
+  - The preview's table is not selectable; that would be its own change.
+  The parsing, the cell arithmetic and the copied text are pure functions
+  in Core (`TextTable`).
+
 ## Engine spike criteria (milestone 1)
 
 Each candidate — a raw TextKit 2 `NSTextView`, STTextView, CodeEditSourceEditor —

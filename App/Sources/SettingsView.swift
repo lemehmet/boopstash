@@ -158,6 +158,7 @@ struct EditorSettingsView: View {
     @AppStorage(EditorSettings.singleQuoteKey) private var singleQuote = false
     @AppStorage(EditorSettings.sqlDialectKey) private var sqlDialect = "sql"
     @AppStorage(EditorSettings.keywordCaseKey) private var keywordCase = FormatSettings.KeywordCase.preserve.rawValue
+    @AppStorage(EditorSettings.tableSeparatorKey) private var tableSeparator = TableSeparator.tab.rawValue
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -195,6 +196,14 @@ struct EditorSettingsView: View {
                     Text("lower case").tag(FormatSettings.KeywordCase.lower.rawValue)
                 }
                 Text("Edit ▸ Format Document formats JSON and XML natively; JavaScript, TypeScript, CSS, HTML, YAML and Markdown with Prettier; SQL with sql-formatter; Python with Ruff, Go with gofmt, shell with shfmt, and C, C++ and Java with clang-format, all in BoopStash's sandboxed script process.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Tables") {
+                Picker("Copy columns separated by", selection: $tableSeparator) {
+                    ForEach(TableSeparator.allCases, id: \.rawValue) { Text($0.displayName).tag($0.rawValue) }
+                }
+                Text("Edit ▸ Table selects cells, rows and columns of a Markdown table or of lines with tabs between their fields. Copying one column gives a cell on each line; copying several joins each row's cells this way.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -305,6 +314,13 @@ enum EditorSettings {
     static let singleQuoteKey = "formatSingleQuote"
     static let sqlDialectKey = "formatSQLDialect"
     static let keywordCaseKey = "formatSQLKeywordCase"
+    static let tableSeparatorKey = "tableCopySeparator"
+    static let dragSelectsCellsKey = "editorDragSelectsCells"
+
+    /// What Copy puts between the columns of selected table cells.
+    static func tableSeparator(_ defaults: UserDefaults = .standard) -> TableSeparator {
+        defaults.string(forKey: tableSeparatorKey).flatMap(TableSeparator.init) ?? .tab
+    }
 
     /// Format Document's options, as Settings ▸ Editor ▸ Formatting has them.
     nonisolated static func formatSettings(_ defaults: UserDefaults = .standard) -> FormatSettings {

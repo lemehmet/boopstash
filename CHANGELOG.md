@@ -8,6 +8,17 @@ breaking changes may land in a minor release.
 
 ### New
 
+- **Mac: select and copy a table's column, row or cells.** Edit ▸ Table
+  has Select Cell, Select Row, Select Column and Select Table for the
+  table the caret or selection is in: a Markdown table, or lines with tabs
+  between their fields (what Copy Text from Image and a paste from a
+  spreadsheet give). Copy then takes the cells: one column is a cell on
+  each line, and several columns are joined by tabs, or by commas if
+  Settings ▸ Editor ▸ Tables says so. Edit ▸ Table ▸ Drag Selects Cells,
+  off by default, makes a drag inside a table select whole cells (double
+  click for one cell, Shift click to extend); ordinary selection is
+  unchanged. The commands have no keys of their own and can be given some
+  in `keybindings.json` (`selectTableColumn` and the like).
 - **Mac: Help ▸ Check for Updates… opens the releases page.** The page
   on GitHub lists each version with its notes; it opens in the browser,
   and the app itself makes no request (ADR 0001). A copy from the App

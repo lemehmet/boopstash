@@ -12,6 +12,7 @@ struct BoopstashApp: App {
     @AppStorage(EditorSettings.fontSizeKey) private var fontSize = 13.0
     @AppStorage(EditorSettings.lightThemeKey) private var lightTheme = Theme.systemID
     @AppStorage(EditorSettings.darkThemeKey) private var darkTheme = Theme.systemID
+    @AppStorage(EditorSettings.dragSelectsCellsKey) private var dragSelectsCells = false
 
     private var appearance: EditorAppearance {
         EditorAppearance(fontFamily: fontFamily, fontSize: fontSize, lightThemeID: lightTheme, darkThemeID: darkTheme)
@@ -104,6 +105,17 @@ struct BoopstashApp: App {
                 // also in the script picker.
                 Button(BuiltInCommand.cleanUpPastedText.name) {
                     NSApp.sendAction(#selector(BoopTextView.cleanUpPastedText(_:)), to: nil, from: nil)
+                }
+                .disabled(!(delegate.model?.editorHasFocus ?? false))
+                // Cells, rows and columns of a table in the note's source,
+                // selected a range a cell and copied as cells (ADR 0003).
+                Menu("Table") {
+                    Button("Select Cell") { NSApp.sendAction(#selector(BoopTextView.selectTableCell(_:)), to: nil, from: nil) }
+                    Button("Select Row") { NSApp.sendAction(#selector(BoopTextView.selectTableRow(_:)), to: nil, from: nil) }
+                    Button("Select Column") { NSApp.sendAction(#selector(BoopTextView.selectTableColumn(_:)), to: nil, from: nil) }
+                    Button("Select Table") { NSApp.sendAction(#selector(BoopTextView.selectTable(_:)), to: nil, from: nil) }
+                    Divider()
+                    Toggle("Drag Selects Cells", isOn: $dragSelectsCells)
                 }
                 .disabled(!(delegate.model?.editorHasFocus ?? false))
                 Divider()

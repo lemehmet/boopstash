@@ -94,12 +94,51 @@ final class BoopTextView: NSTextView {
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         let previous = selectedRange()
+        if !selectingCells {
+            intendedTableBlock = nil
+            tableAnchor = nil
+        }
         super.setSelectedRanges(stillSelecting ? ranges : snapped(ranges, from: previous), affinity: affinity, stillSelecting: stillSelecting)
         if !stillSelecting {
             selectedRanges.forEach { folding.reveal($0.rangeValue) }
             find.selectionDidChange()
             imageSelectionMayHaveChanged()
         }
+    }
+
+    // MARK: - Table selection
+
+    /// With Drag Selects Cells on, a click or drag in a table is the table
+    /// code's; with a modifier other than Shift it is AppKit's as ever.
+    override func mouseDown(with event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if dragSelectsCells, modifiers.isSubset(of: .shift),
+           tableMouseDown(at: characterIndexForInsertion(at: convert(event.locationInWindow, from: nil)),
+                          clicks: event.clickCount, extending: modifiers.contains(.shift)) {
+            return
+        }
+        super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard tableDrag != nil else { return super.mouseDragged(with: event) }
+        tableMouseDragged(to: characterIndexForInsertion(at: convert(event.locationInWindow, from: nil)))
+        autoscroll(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard tableDrag != nil else { return super.mouseUp(with: event) }
+        tableDrag = nil
+    }
+
+    /// Whole cells of a table are copied, cut and dragged as the cells
+    /// they are; any other selection as AppKit writes it.
+    override func writeSelection(to pboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
+        guard types.contains(where: { $0 == .string || $0.rawValue == "NSStringPboardType" }), let text = tableCopyText else {
+            return super.writeSelection(to: pboard, types: types)
+        }
+        pboard.declareTypes([.string], owner: nil)
+        return pboard.setString(text, forType: .string)
     }
 
     /// A reference goes in one keystroke, as one undo step.
@@ -134,6 +173,20 @@ final class BoopTextView: NSTextView {
     /// Folded blocks (#155), the view's alone.
     let folding = Folding()
     private(set) var foldGutter: FoldGutter?
+
+    // Table selection (TableSelection.swift).
+    /// Where the editor's own settings are read; a test gives its own.
+    var settings = UserDefaults.standard
+    /// The rectangle of cells the selection was last made from, which
+    /// Copy takes while it is still what is selected.
+    var intendedTableBlock: TextTable.Block?
+    /// Where the last click or drag in a table began, for a Shift click.
+    var tableAnchor: Int?
+    /// The drag over cells under way, between mouse down and mouse up.
+    var tableDrag: (table: TextTable, anchor: Int)?
+    /// True while the table code sets the selection; any other change of
+    /// selection forgets the block and the anchor.
+    var selectingCells = false
     /// Find and replace, VS Code's way; in place of AppKit's find bar.
     let find = FindController()
 
@@ -1094,6 +1147,11 @@ final class BoopTextView: NSTextView {
         case .toggleRegex: find.toggleRegex()
         case .replaceOne: find.replaceCurrent()
         case .replaceAll: find.replaceAll()
+        case .selectTableCell: selectTableCell(nil)
+        case .selectTableRow: selectTableRow(nil)
+        case .selectTableColumn: selectTableColumn(nil)
+        case .selectTable: selectTable(nil)
+        case .toggleDragSelectsCells: toggleDragSelectsCells(nil)
         case .toggleComment:
             // Comments need the note's language. Unbound until then, so the
             // key does what AppKit does.
