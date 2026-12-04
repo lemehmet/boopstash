@@ -19,6 +19,7 @@ Each milestone ends in something that runs. Decisions behind them are in
 | v0.5.0 — Script workbench, a model you run, diff review, text from images | Done; v0.5.0 (GitHub, Homebrew, TestFlight) |
 | v0.5.1 — Undo crash fix, script error locations, iOS image paste | Done; v0.5.1 (GitHub, Homebrew, TestFlight) |
 | v0.5.2 — Fix in the script workbench (ADR 0016) | Done; v0.5.2 (GitHub, Homebrew, Mac TestFlight) |
+| v0.5.3 — Table selection and copy, Check for Updates | Done; v0.5.3 (GitHub, Homebrew) |
 
 GitHub, Homebrew and TestFlight releases do not wait for the App Store:
 a new version goes out there while an earlier one is waiting for review.

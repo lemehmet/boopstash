@@ -1,3 +1,6 @@
+• Help ▸ Check for Updates… opens the releases page on GitHub in your browser. The App Store version is updated by the store and has no such item.
+• Undo after the box of lines for Fix closed no longer crashes.
+• Edit ▸ Table selects a column, row or cells of a table in a note, and Copy then takes just those cells.
 • With your own model set up, the script workbench can fix a script: Fix sends the script, its errors and what you say is wrong, and puts the fixed script in the editor. Undo brings the old one back.
 • A script whose error could not be read is reported instead of stopping.
 • A script that fails says the line and column of the error. In the script workbench, double-click the error to go there.
