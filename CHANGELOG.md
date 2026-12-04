@@ -6,6 +6,8 @@ breaking changes may land in a minor release.
 
 ## Unreleased
 
+## v0.5.3 — 2026-12-04
+
 ### New
 
 - **Mac: select and copy a table's column, row or cells.** Edit ▸ Table
