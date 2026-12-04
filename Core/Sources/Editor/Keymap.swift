@@ -16,6 +16,9 @@ public enum EditorCommand: String, CaseIterable, Codable, Sendable {
     case formatDocument, formatJSONSortingKeys
     case find, findAndReplace, findNext, findPrevious, useSelectionForFind
     case toggleMatchCase, toggleWholeWord, toggleRegex, replaceOne, replaceAll
+    /// Table selection: in no preset, so bound only through
+    /// `keybindings.json`; the Edit menu's Table items do the same.
+    case selectTableCell, selectTableRow, selectTableColumn, selectTable, toggleDragSelectsCells
 }
 
 /// A key combination, independent of AppKit so presets are plain data that
