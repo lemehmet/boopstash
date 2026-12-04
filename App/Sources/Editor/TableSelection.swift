@@ -86,12 +86,12 @@ extension BoopTextView {
         if extending {
             let anchor = tableAnchor ?? selectedRange().location
             guard let block = table.block(covering: [NSRange(location: anchor, length: 0), NSRange(location: index, length: 0)]) else { return false }
-            tableDrag = (table, anchor)
+            tableDrag = (table, anchor, true)
             select(block, in: table)
             tableAnchor = anchor
             return true
         }
-        tableDrag = (table, index)
+        tableDrag = (table, index, false)
         if clicks >= 2, let block = table.block(covering: [NSRange(location: index, length: 0)]) {
             select(block, in: table)
         } else {
@@ -105,11 +105,13 @@ extension BoopTextView {
 
     /// The drag begun by `tableMouseDown` has reached `index`: the cells
     /// from where it began to here are selected. Leaving the table keeps
-    /// what was selected inside it, and a drag that has not left the
-    /// character it began on is still a click.
+    /// what was selected inside it. A drag that has not left the character
+    /// it began on is still a click; one that comes back to it has the
+    /// cell it began in.
     func tableMouseDragged(to index: Int) {
-        guard let drag = tableDrag, index != drag.anchor,
+        guard let drag = tableDrag, drag.moved || index != drag.anchor,
               let block = drag.table.block(covering: [NSRange(location: drag.anchor, length: 0), NSRange(location: index, length: 0)]) else { return }
+        tableDrag?.moved = true
         select(block, in: drag.table)
         tableAnchor = drag.anchor
     }

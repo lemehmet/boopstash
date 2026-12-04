@@ -77,6 +77,7 @@ final class BoopTextView: NSTextView {
 
     override func didChangeText() {
         super.didChangeText()
+        tableDrag = nil
         // Ranges at once, for the next keystroke's snapping and deletion;
         // only the chip views wait for layout.
         chipRanges = attachmentURL == nil ? [] : AttachmentReference.matches(in: string).map(\.range)
@@ -115,6 +116,9 @@ final class BoopTextView: NSTextView {
         if dragSelectsCells, modifiers.isSubset(of: .shift),
            tableMouseDown(at: characterIndexForInsertion(at: convert(event.locationInWindow, from: nil)),
                           clicks: event.clickCount, extending: modifiers.contains(.shift)) {
+            // What AppKit's own mouse down does first: a click from the
+            // sidebar or the find widget gives the editor the keyboard.
+            if window?.firstResponder !== self { window?.makeFirstResponder(self) }
             return
         }
         super.mouseDown(with: event)
@@ -183,7 +187,9 @@ final class BoopTextView: NSTextView {
     /// Where the last click or drag in a table began, for a Shift click.
     var tableAnchor: Int?
     /// The drag over cells under way, between mouse down and mouse up.
-    var tableDrag: (table: TextTable, anchor: Int)?
+    /// `moved` once it has left the character it began on. It is the
+    /// text's at mouse down, so a change of text ends it.
+    var tableDrag: (table: TextTable, anchor: Int, moved: Bool)?
     /// True while the table code sets the selection; any other change of
     /// selection forgets the block and the anchor.
     var selectingCells = false
@@ -303,6 +309,7 @@ final class BoopTextView: NSTextView {
     /// `documentGeneration` counts it: only a pending Insert Text Below
     /// tells the two apart, to find its image again in the merged text.
     func load(_ text: String, syntax choice: SyntaxChoice = .automatic, sameNote: Bool = false) {
+        tableDrag = nil
         // A format still running belongs to the previous note.
         formatting?.cancel()
         documentGeneration += 1

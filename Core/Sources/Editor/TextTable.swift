@@ -185,9 +185,13 @@ public struct TextTable: Equatable, Sendable {
     private static func markdown(at location: Int, in ns: NSString) -> TextTable? {
         guard let run = run(at: location, in: ns, where: { !pipes(in: $0, of: ns).isEmpty }) else { return nil }
         let cells = run.map { markdownCells($0.content, in: ns) }
-        guard let rule = cells.indices.dropFirst().first(where: { isRule(cells[$0], in: ns) && !isRule(cells[$0 - 1], in: ns) }),
-              cells[rule].count == cells[rule - 1].count,
-              location >= run[rule - 1].range.location else { return nil }
+        // The first rule under a header with as many cells: a `| --- |`
+        // line that fits no header above it is text, and does not hide a
+        // table further down the run.
+        guard let rule = cells.indices.dropFirst().first(where: {
+            isRule(cells[$0], in: ns) && !isRule(cells[$0 - 1], in: ns) && cells[$0].count == cells[$0 - 1].count
+                && location >= run[$0 - 1].range.location
+        }) else { return nil }
         var lines: [Line] = []
         var row = 0
         for index in (rule - 1)..<run.count {

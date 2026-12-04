@@ -197,6 +197,10 @@ struct TableSelectionTests {
         #expect(selected(view) == ["apple"])
         view.tableMouseDragged(to: location(of: "12", in: view))
         #expect(selected(view) == ["apple", "3", "pear", "12"])
+        // Back to where it began: the cell it began in, not what it had.
+        view.tableMouseDragged(to: start)
+        #expect(selected(view) == ["apple"])
+        view.tableMouseDragged(to: location(of: "12", in: view))
         // Out of the table: what was selected stays.
         view.tableMouseDragged(to: location(of: "after", in: view) + 2)
         #expect(selected(view) == ["apple", "3", "pear", "12"])
@@ -217,6 +221,37 @@ struct TableSelectionTests {
         // Again from the same anchor.
         #expect(view.tableMouseDown(at: location(of: "pear", in: view), extending: true))
         #expect(selected(view) == ["pear", "12", "ripe"])
+        finish(window)
+    }
+
+    @Test func aChangeOfTextEndsADrag() {
+        let (window, view) = host(Self.table, dragSelectsCells: true)
+        #expect(view.tableMouseDown(at: location(of: "ripe", in: view)))
+        view.insertText("x", replacementRange: NSRange(location: 0, length: 0))
+        #expect(view.tableDrag == nil)
+        view.tableMouseDragged(to: location(of: "name", in: view))
+        #expect(view.selectedRanges.count == 1)
+        #expect(view.tableMouseDown(at: location(of: "ripe", in: view)))
+        view.load("short")
+        #expect(view.tableDrag == nil)
+        view.tableMouseDragged(to: 3)
+        #expect(view.selectedRange().length == 0)
+        finish(window)
+    }
+
+    @Test func aCapturedClickGivesTheEditorTheKeyboard() throws {
+        let (window, view) = host(Self.table, dragSelectsCells: true)
+        view.layoutSubtreeIfNeeded()
+        window.makeFirstResponder(nil)
+        #expect(window.firstResponder !== view)
+        let screen = view.firstRect(forCharacterRange: NSRange(location: location(of: "apple", in: view), length: 1), actualRange: nil)
+        let point = window.convertPoint(fromScreen: NSPoint(x: screen.midX, y: screen.midY))
+        let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                   context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        view.mouseDown(with: down)
+        #expect(view.tableDrag != nil)
+        #expect(window.firstResponder === view)
+        view.mouseUp(with: down)
         finish(window)
     }
 

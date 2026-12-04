@@ -65,6 +65,14 @@ import Testing
         #expect(table(text, at: "use") == nil)
     }
 
+    @Test func aRuleThatFitsNoHeaderDoesNotHideATableUnderIt() {
+        let text = "a | b | c\n| --- |\n| h1 | h2 |\n| --- | --- |\n| 1 | 2 |\n"
+        #expect(cells(table(text, at: "1"), in: text) == [["h1", "h2"], ["1", "2"]])
+        #expect(table(text, at: "h1") == table(text, at: "1"))
+        #expect(table(text, at: "a | b") == nil)
+        #expect(table(text, at: "| --- |\n| h1") == nil)
+    }
+
     @Test func rowsNeedNoOuterPipesAndMayBeShortOrLong() {
         let text = "a | b\n--- | ---\n1\\|2 | 3 | 4\n | \n"
         let table = table(text, at: "3")
