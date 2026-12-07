@@ -28,7 +28,17 @@ shoot_mac() { # note index, preview YES/NO, file, extra launch arguments
     "${defaults_args[@]}" "$@"
   sleep 11
   # The frontmost window of the shot's size: the workbench, when it is open.
-  read -r id _ < <(swift "$here/window-id.swift" | awk '$2==1440 && $3==900 {print; exit}')
+  # It is the main window's size, so a workbench that did not open would
+  # leave the main window to be taken in its place: there must be two.
+  local windows
+  windows="$(swift "$here/window-id.swift" | awk '$2==1440 && $3==900')"
+  case " $* " in *" -BoopStashDemoWorkbench "*)
+    if [ "$(printf '%s\n' "$windows" | grep -c .)" -ne 2 ]; then
+      echo "take.sh: the workbench did not open for $file" >&2
+      exit 1
+    fi ;;
+  esac
+  read -r id _ <<<"$windows"
   screencapture -o -x -l "$id" "$mac/$file"
 }
 # Search by meaning and the script workbench first (App Review, 4.3):
