@@ -1,30 +1,32 @@
 SCREEN RECORDING
-Attached to this submission (App Review Information ▸ Attachment), recorded on a Mac running the latest macOS. It starts at launch and shows the typical flow. BoopStash has no accounts, no sign-in, no user-generated content shared between users, and no paid content or In-App Purchases, so none of those flows exist.
+Attached, recorded on a Mac running the latest macOS, from launch through the typical flow. BoopStash has no accounts, sign-in, content shared between users, paid content or In-App Purchases.
 
-PURPOSE AND AUDIENCE
-BoopStash is a private scratch pad for developers and other people who work with text: code snippets, terminal and AI-agent output, logs, JSON, screenshots. Plain editors make you name and file every scrap, and clipboard histories forget them. BoopStash keeps each note, titles it for you, and lets you find it again by its words, its meaning, when you saved it or the app it came from. It includes a plain-text editor with syntax highlighting, code formatting and text transforms (encode, decode, hash, sort).
+GUIDELINE 4.3(a): WHAT THIS APP IS
+BoopStash is original work by one developer, published only from this account and built from no template. Its source and history are public (Apache-2.0) at https://github.com/lemehmet/boopstash. Its iPhone and iPad version, on this same app record, was approved in November after the same 4.3(a) question.
+It is a scratch pad that keeps what you paste and finds it again, for developers and others who work with text. What it does that a text editor, a notes app or a text-transform utility does not:
+- Every paste is kept as a note and titled on the device: nothing to name or file.
+- Search by meaning on the device (a bundled Core ML model): "invoice" finds "bill for March".
+- Text in pasted screenshots is recognised on the device (Vision) and is searchable.
+- Script Workbench: write a JavaScript transform, run it, review the change as a diff, keep or discard it, save the script.
+- A terminal command, labels, and optional sync with the iPhone app through the user's own iCloud.
+Relation to Boop (Ivan Mathy), said plainly: BoopStash uses none of the Boop app's code, interface or artwork. It runs scripts written in Boop's open script format, and its built-in transforms (encode, hash, sort) are Boop's open-source script collection, used under its MIT licence and credited. They are one menu of an app whose subject is keeping and finding notes.
 
-GUIDELINE 4 FIX
-Window ▸ BoopStash (⌘0) reopens the main window after it is closed; so does File ▸ New Note (⌘N).
-
-SETTING UP AND USING THE APP
-No login, account or sample files are needed. On first launch a window opens with an empty note list.
-1. Choose File ▸ New Note (⌘N) and type, or paste text or an image with ⌘V. The note is saved and titled automatically.
-2. Paste a screenshot: its text is recognised on the device and becomes searchable.
-3. Type in the Filter field above the list: matches come from titles, text and text in images. The filter menu in the toolbar narrows by date (Today, Last 7 days, Last 30 days) and by label. Search by meaning is on by default: "invoice" also finds "bill for March". Right-click a note ▸ Show Similar Notes.
-4. In a note with JSON or code: Edit ▸ Format Document. Scripts ▸ Run Script… (⌘B) transforms the selection (e.g. Base64 encode, hash, sort lines).
-5. Labels: Note ▸ Labels… (⌃⌘L), or right-click a note ▸ Labels.
-6. Settings (⌘,): key bindings (VS Code, JetBrains or Emacs), editor theme, labels, and the optional "Sync with iCloud" toggle (off by default).
-7. Capture from other apps: select text, then Services ▸ Save to BoopStash; or press ⌃⌥⌘V to save the clipboard from any app (on by default; Settings ▸ General turns it off).
-8. File ▸ Export All Notes… writes every note as Markdown files.
+TRY IT
+No login or sample files are needed.
+1. File ▸ New Note (⌘N), then type, or paste text or a screenshot (⌘V). The note is saved and titled.
+2. Make a note that says "bill for March", then type "invoice" in the Filter field above the list: it is found by meaning. The toolbar filter narrows by date and label.
+3. In a note with a few lines, choose Scripts ▸ Script Workbench… (⌃⌘B). Change out.push(line) to out.push(line.toUpperCase()) and click Run: the diff shows the change, and Keep applies it.
+4. Edit ▸ Format Document on JSON or code. Scripts ▸ Run Script… (⌘B) for the built-in transforms.
+5. Settings (⌘,): key bindings, theme, labels, Sync with iCloud (off by default).
+6. Services ▸ Save to BoopStash, or ⌃⌥⌘V, saves from any app. Window ▸ BoopStash (⌘0) reopens the main window.
 
 EXTERNAL SERVICES
-- Apple iCloud (CloudKit, the user's own private database), only if the user turns on Sync with iCloud. It is off by default.
-- Optional and off by default: a language model the user runs themselves. Settings ▸ Model is empty on first launch; while it is empty the feature does not appear anywhere and no request is made. If the user enters the address of their own OpenAI-compatible model server (for example llama.cpp or Ollama on their Mac or network), Scripts ▸ Script Workbench… gains a prompt field and a Generate button, which sends the user's instruction and the text sample shown on screen to that address, and puts the returned script in the editor for the user to read and run. A Fix button beside it sends the script, its last errors and what the user says is wrong (and, only if ticked, lines of text with the script's output), all shown on screen first, and puts the corrected script in the editor the same way. BoopStash ships no key, chooses no provider and nothing goes to a server of ours; the destination is shown beside the button. To review the app nothing needs to be configured: every other feature, including writing and running scripts by hand in the workbench, works without it. The request is made by a sandboxed helper (BoopStashModel.xpc) that holds the only network-client entitlement; the app itself has none.
-The app makes no other network request: no account system, no analytics, no crash reporting, no advertising, no payment processor and no server of ours. The only other service involved is GitHub, and only when the user asks: Help ▸ Copy as GitHub Issue copies the selected note to the clipboard and opens GitHub's new-issue page in the browser. The app itself sends nothing; the user decides whether to paste and submit. (Help ▸ Report a Problem… only makes a local note.) All other AI runs on the device: Apple's Foundation Models framework for titles (on-device model only, never Private Cloud Compute), Apple's Vision framework for text in images, and a small embedding model bundled in the app (Core ML) for search by meaning.
+- Apple iCloud (CloudKit, the user's own private database), only if the user turns on Sync with iCloud.
+- Optional and off by default: a language model the user runs themselves. Settings ▸ Model is empty on first launch, and while it is empty nothing of the feature appears and no request is made. With the address of the user's own OpenAI-compatible server (for example Ollama), the workbench gains Generate and Fix, which send what is shown on screen first (the instruction and sample; for Fix the script and its errors) to that address and put the returned script in the editor. BoopStash ships no key and chooses no provider. Nothing needs configuring for review. The request is made by a sandboxed helper (BoopStashModel.xpc) holding the only network-client entitlement.
+The app makes no other network request: no analytics, advertising or server of ours. Help ▸ Copy as GitHub Issue copies the note and opens GitHub's new-issue page in the browser; the app sends nothing. All other AI runs on the device: Apple's Foundation Models for titles (on-device only), Vision for text in images, and a bundled Core ML embedding model for search.
 
 REGIONAL DIFFERENCES
-The app works the same in all regions. Titling by Apple's on-device model is available only where Apple Intelligence is available and turned on; elsewhere and on Macs without Apple Intelligence, titles come from a built-in rule-based titler and every other feature is unchanged.
+None. Where Apple Intelligence is unavailable or off, titles come from a built-in rule-based titler.
 
-REGULATED INDUSTRY / THIRD-PARTY MATERIAL
-The app is not in a regulated industry. It bundles open-source software, used under each component's licence: libraries, syntax grammars, code formatters, Boop's text scripts (MIT) and the all-MiniLM-L6-v2 embedding model (Apache-2.0). Each component and its licence is listed in THIRD_PARTY_NOTICES.md at https://github.com/lemehmet/boopstash. The app contains no other third-party content, such as media, artwork or trademarks. BoopStash itself is open source (Apache-2.0).
+THIRD-PARTY MATERIAL
+Not a regulated industry. Bundled open-source software, each under its licence and listed in THIRD_PARTY_NOTICES.md: libraries, syntax grammars, code formatters, Boop's scripts (MIT) and the all-MiniLM-L6-v2 embedding model (Apache-2.0). No other third-party content.

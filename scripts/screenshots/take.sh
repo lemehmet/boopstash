@@ -15,28 +15,27 @@ xcodebuild build -workspace Boopstash.xcworkspace -scheme Boopstash -destination
 app="$dd/Build/Products/Debug/BoopStash.app"
 # The default font and themes, for this run only: the debug build shares
 # the installed app's preferences, which the shots must not show.
+# DemoNotes.workbenchNote: the log lines the workbench shot's script runs on.
+workbench_note=3
 defaults_args=(-editorFontFamily "" -editorFontSize 13 -editorLightTheme system -editorDarkTheme system)
-shoot_mac() { # note index, preview YES/NO, file, Settings tab or ""
+shoot_mac() { # note index, preview YES/NO, file, extra launch arguments
+  local note="$1" preview="$2" file="$3"; shift 3
   osascript -e 'tell application id "com.lemehmet.boopstash" to quit' 2>/dev/null || true
   sleep 2
-  local settings=()
-  [ -n "${4:-}" ] && settings=(-BoopStashDemoSettings YES -settingsTab "$4")
-  open -n "$app" --args -BoopStashDemo YES -BoopStashDemoNote "$1" -previewShown "$2" -previewSideBySide YES \
-    "${defaults_args[@]}" ${settings[@]+"${settings[@]}"}
-  sleep 9
-  read -r id _ _ x y < <(swift "$here/window-id.swift" | awk '$2==1440 && $3==900 {print; exit}')
-  if [ -n "${4:-}" ]; then
-    # The window's area with Settings open over it.
-    screencapture -x -R "$x,$y,1440,900" "$mac/$3"
-  else
-    screencapture -o -x -l "$id" "$mac/$3"
-  fi
+  open -n "$app" --args -BoopStashDemo YES -BoopStashDemoNote "$note" -previewShown "$preview" -previewSideBySide YES \
+    "${defaults_args[@]}" "$@"
+  sleep 11
+  # The frontmost window of the shot's size: the workbench, when it is open.
+  read -r id _ < <(swift "$here/window-id.swift" | awk '$2==1440 && $3==900 {print; exit}')
+  screencapture -o -x -l "$id" "$mac/$file"
 }
-shoot_mac 2 YES 1-preview.png
-shoot_mac 0 NO 2-json.png
-shoot_mac 4 NO 3-code.png
-shoot_mac 0 NO 4-settings-icloud.png general
-shoot_mac 0 NO 5-settings-editor.png editor
+# Search by meaning and the script workbench first (App Review, 4.3):
+# "invoice" finds the hosting bill, and a script's change is shown as a diff.
+shoot_mac 7 NO 1-search.png -BoopStashDemoSearch invoice
+shoot_mac "$workbench_note" NO 2-workbench.png -BoopStashDemoWorkbench YES
+shoot_mac 2 YES 3-preview.png
+shoot_mac 0 NO 4-json.png
+shoot_mac 4 NO 5-code.png
 osascript -e 'tell application id "com.lemehmet.boopstash" to quit' 2>/dev/null || true
 
 shoot_ios() { # device name, file, extra launch arguments

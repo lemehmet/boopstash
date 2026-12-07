@@ -1,19 +1,21 @@
-BoopStash is a scratch pad that remembers. Paste a snippet, an agent's output or a screenshot, and find it again next week by what it was about, when you copied it, or where it came from.
+BoopStash is a scratch pad that remembers, for people who work with text: code snippets, terminal and AI-agent output, logs, JSON and screenshots. Paste it in a second, and find it again next week by what it was about, even if you don't remember the words.
 
-KEPT AND FOUND
-• Every note is kept and titled for you on your device.
-• Search titles, text and the words in your screenshots, and narrow by age: today, this week, the last 30 days.
-• Search by meaning too: "invoice" finds "bill for March", with a small language model on your Mac.
+FIND IT BY MEANING
+• Search by meaning with a small language model that runs on your Mac: "invoice" finds "bill for March". Show Similar Notes lists a note's closest neighbours.
+• Text inside your screenshots is recognised on your Mac and found by search. Copy Text from Image keeps a table in rows.
+• Every note is kept and titled for you. Narrow by age (today, the last 7 days, the last 30 days) or by label.
 • Capture from anywhere with a shortcut or the Services menu, or from the terminal: some-command | boopstash.
+
+A WORKBENCH FOR TEXT
+• Script Workbench: write a small JavaScript transform, run it, and see what it would change as a diff before you keep it. Save the script for next time.
+• Built-in transforms: encode, decode, hash, convert, sort and more, on the selection or the whole note.
+• Optional: point BoopStash at a language model you run yourself, and the workbench drafts or fixes a script from a plain instruction. Off until you set it up.
+• Format Document for JSON, XML, JavaScript, TypeScript, CSS, HTML, YAML, Markdown, SQL, Python, Go, shell, C, C++ and Java.
 
 AN EDITOR THAT STAYS OUT OF THE WAY
 • No auto-closing quotes and no smart punctuation. Tab indents.
-• VS Code or JetBrains key bindings.
-• Syntax highlighting for the common languages, light and dark themes.
-• Format Document for JSON, XML, JavaScript, TypeScript, CSS, HTML, YAML, Markdown, SQL, Python, Go, shell, C, C++ and Java.
-• Fold code blocks, elements and Markdown sections.
-• Boop's scripts: encode, decode, hash, convert, sort and more, on the selection or the whole note. Add your own.
-• Markdown preview with the note's images.
+• VS Code or JetBrains key bindings, and find and replace with regular expressions.
+• Syntax highlighting, folding, light and dark themes, and a Markdown preview with the note's images.
 
 PRIVATE BY DESIGN
 • No account, no BoopStash server, no analytics.
