@@ -31,6 +31,7 @@ struct BoopstashApp: App {
                         .frame(minWidth: 720, minHeight: 420)
                     #if DEBUG
                         .modifier(DemoSettingsOpener(enabled: model.demoSync && UserDefaults.standard.bool(forKey: "BoopStashDemoSettings")))
+                        .modifier(DemoWorkbenchOpener(model: model, enabled: model.demoSync && UserDefaults.standard.bool(forKey: "BoopStashDemoWorkbench")))
                     #endif
                 } else {
                     ContentUnavailableView("BoopStash could not open its notes", systemImage: "exclamationmark.triangle",
@@ -271,12 +272,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         // Screenshots (#69): a window of 1440 × 900 points, which is the App
-        // Store's 2880 × 1800 on a Retina display, centred on the screen.
+        // Store's 2880 × 1800 on a Retina display, centred on the sharpest
+        // screen: beside an external display that is not Retina, the window
+        // may open there and the shot would be half the size.
         if UserDefaults.standard.bool(forKey: "BoopStashDemo") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else { return }
-                window.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 900), display: true)
-                window.center()
+                let size = NSSize(width: 1440, height: 900)
+                guard let screen = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor })?.visibleFrame else {
+                    window.setFrame(NSRect(origin: .zero, size: size), display: true)
+                    window.center()
+                    return
+                }
+                window.setFrame(NSRect(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2, width: size.width, height: size.height), display: true)
             }
         }
         #endif
@@ -381,6 +389,38 @@ struct MainWindow: View {
 }
 
 #if DEBUG
+/// Screenshots (#69): opens the script workbench on the demo note, with the
+/// demo script run so its diff shows, in a window of the main window's size
+/// and place.
+private struct DemoWorkbenchOpener: ViewModifier {
+    let model: AppModel
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        content.task {
+            guard enabled else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard let main = NSApp.windows.first(where: { $0.frame.width == 1440 && $0.frame.height == 900 }),
+                  let editor = main.contentView.flatMap(Self.editor(in:))
+            else { return }
+            model.workbenchDraft = DemoNotes.workbenchScript
+            model.openWorkbench(in: editor)
+            guard let session = editor.workbench else { return }
+            session.name = DemoNotes.workbenchScriptName
+            await session.run()
+            session.window?.setFrame(main.frame, display: true)
+        }
+    }
+
+    private static func editor(in view: NSView) -> BoopTextView? {
+        if let editor = view as? BoopTextView { return editor }
+        for child in view.subviews {
+            if let editor = editor(in: child) { return editor }
+        }
+        return nil
+    }
+}
+
 /// Screenshots (#69): opens Settings over the demo window, once it has its
 /// size.
 private struct DemoSettingsOpener: ViewModifier {

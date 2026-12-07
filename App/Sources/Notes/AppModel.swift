@@ -373,6 +373,18 @@ final class AppModel {
             model.lastSynced = Date().addingTimeInterval(-120)
             let index = UserDefaults.standard.integer(forKey: "BoopStashDemoNote")
             model.selection = try model.store.notes(matching: NoteQuery()).dropFirst(index).first?.id
+            // The search shot: "invoice" finds the hosting bill by meaning.
+            if let search = UserDefaults.standard.string(forKey: "BoopStashDemoSearch") { model.query.text = search }
+            // The workbench shot: no model endpoint and no remembered frame
+            // of the user's (a debug build shares the installed app's
+            // preferences): the workbench's layout goes to a scratch domain,
+            // emptied first, so that one shot's layout is not the next one's.
+            model.scriptGenerator = nil
+            let demoDomain = "com.lemehmet.boopstash.demo"
+            UserDefaults.standard.removePersistentDomain(forName: demoDomain)
+            if let scratch = UserDefaults(suiteName: demoDomain) {
+                model.workbenchLayout = ScriptWorkbenchLayoutStore(defaults: scratch)
+            }
             return model
         }
         #endif

@@ -27,6 +27,23 @@ public enum DemoNotes {
         return store
     }
 
+    /// The workbench shot: which demo note it opens on (the log lines),
+    /// what the script is saved as, and the script, which keeps the
+    /// warnings and errors without their date.
+    public static let workbenchNote = 3
+    public static let workbenchScriptName = "Warnings and Errors"
+    public static let workbenchScript = """
+        function main(state) {
+          const out = [];
+          for (const line of state.text.split("\\n")) {
+            // Keep the warnings and errors, without the date.
+            if (/ (WARN|ERROR) /.test(line)) out.push(line.replace(/^\\S+T/, ""));
+          }
+          state.text = out.join("\\n");
+        }
+
+        """
+
     static let labels: [(name: String, color: String)] = [
         ("api", "#1d76db"), (ProblemReport.labelName, ProblemReport.labelColor), ("needs review", "#fbca04"), ("release", "#0e8a16"),
     ]

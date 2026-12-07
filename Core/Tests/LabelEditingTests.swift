@@ -266,6 +266,16 @@ import Testing
         #expect(Set(catalog.labels.map(\.name)) == Set(DemoNotes.labels.map(\.name)))
         #expect(catalog.labelIDsByNote.count >= 3)
     }
+
+    /// The workbench shot's script has lines to keep and lines to drop in
+    /// the note it opens on.
+    @Test func demoWorkbenchNoteIsTheLog() throws {
+        let notes = try DemoNotes.store().notes(matching: NoteQuery())
+        let lines = try #require(notes.dropFirst(DemoNotes.workbenchNote).first).body.split(separator: "\n")
+        let kept = lines.filter { $0.contains(" WARN ") || $0.contains(" ERROR ") }
+        #expect(!kept.isEmpty && kept.count < lines.count)
+        #expect(DemoNotes.workbenchScript.contains("function main(state)"))
+    }
     #endif
 }
 

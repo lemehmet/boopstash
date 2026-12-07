@@ -24,6 +24,21 @@ struct ScriptServiceTests {
         #expect(response == ScriptResponse(outputs: ["ABC"]))
     }
 
+    #if DEBUG
+    /// The workbench shot's script (#332) does what the shot shows: the
+    /// warnings and errors of its demo note are kept, without their date.
+    @Test func theDemoWorkbenchScriptKeepsWarningsAndErrors() async throws {
+        let notes = try DemoNotes.store().notes(matching: NoteQuery())
+        let log = try #require(notes.dropFirst(DemoNotes.workbenchNote).first).body
+        let response = await run(DemoNotes.workbenchScript, on: log)
+        #expect(response.errors.isEmpty, "\(response.errors)")
+        #expect(response.outputs == ["""
+            09:14:03Z WARN  api  slow query id=8f3b table=line_items duration=1240ms
+            09:14:05Z ERROR api  upstream timeout id=8f3c host=payments.example.com attempt=2
+            """])
+    }
+    #endif
+
     @Test func boopLibrariesLoad() async {
         let source = script("const { encode } = require('@boop/base64'); function main(state) { state.text = encode(state.text) }")
         #expect(await run(source).outputs == ["YWJj"])
