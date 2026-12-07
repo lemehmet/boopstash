@@ -17,7 +17,9 @@ app="$dd/Build/Products/Debug/BoopStash.app"
 # the installed app's preferences, which the shots must not show.
 # DemoNotes.workbenchNote: the log lines the workbench shot's script runs on.
 workbench_note=3
-defaults_args=(-editorFontFamily "" -editorFontSize 13 -editorLightTheme system -editorDarkTheme system)
+# Search by meaning on, whatever the installed app has it set to: the search
+# shot is of its results.
+defaults_args=(-editorFontFamily "" -editorFontSize 13 -editorLightTheme system -editorDarkTheme system -semanticSearch YES)
 shoot_mac() { # note index, preview YES/NO, file, extra launch arguments
   local note="$1" preview="$2" file="$3"; shift 3
   osascript -e 'tell application id "com.lemehmet.boopstash" to quit' 2>/dev/null || true
