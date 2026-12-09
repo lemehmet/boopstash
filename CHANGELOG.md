@@ -6,6 +6,17 @@ breaking changes may land in a minor release.
 
 ## Unreleased
 
+### Fixed
+
+- **Mac: Clean Up Pasted Text joins lines a terminal wrapped.** A
+  paragraph or list item cut at the terminal's width comes back as one
+  line, and a list a few spaces in under an unindented line moves to the
+  margin: what a copy that starts behind the terminal's gutter leaves, and
+  which used to come back unchanged ("Nothing to clean up."). Lines are
+  joined only where the next word would not have fitted on the line above,
+  so short lines, code fences, tables and lines that read as code stay as
+  they are (#335).
+
 ## v0.5.3 — 2026-12-04
 
 ### New

@@ -65,8 +65,8 @@ public enum BuiltInCommand: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .cleanUpPastedText:
             BoopScript(id: "builtin/\(rawValue)", name: name,
-                       description: "Tables to Markdown; indent, trailing spaces and escape codes removed.",
-                       author: nil, icon: nil, tags: ["paste", "terminal", "table", "markdown", "ansi", "indent", "whitespace"],
+                       description: "Tables to Markdown; wrapped lines joined; indent, trailing spaces and escape codes removed.",
+                       author: nil, icon: nil, tags: ["paste", "terminal", "table", "markdown", "ansi", "indent", "whitespace", "wrap", "unwrap"],
                        bias: 0, source: "", isBundled: true, builtIn: self)
         }
     }

@@ -554,10 +554,383 @@ import Testing
         #expect(clean(clean(note)) == clean(note))
     }
 
+    // MARK: Wrapped lines (#335)
+
+    static let words = ["cache", "nightly", "target", "rebuilds", "input", "between", "keeps", "the", "job", "when", "every", "run", "drops", "only", "what", "changed"]
+
+    /// Synthetic prose exactly `width` characters wide, `start` included.
+    static func prose(_ width: Int, start: String = "") -> String {
+        var text = start
+        var index = start.count
+        while true {
+            let word = words[index % words.count]
+            let space = text.isEmpty || text.hasSuffix(" ") ? "" : " "
+            guard text.count + space.count + word.count <= width else { break }
+            text += space + word
+            index += 3
+        }
+        return text + String(repeating: "s", count: width - text.count)
+    }
+
+    /// A synthetic paragraph of `count` words on one line.
+    static func paragraph(_ count: Int, from offset: Int = 0) -> String {
+        (0..<count).map { words[(offset + $0 * 5) % words.count] }.joined(separator: " ")
+    }
+
+    /// What a terminal `width` columns wide shows of a paragraph: as many
+    /// words on each line as fit, `first` in front of the first line and
+    /// `gutter` in front of the others.
+    static func wrapped(_ paragraph: String, width: Int, first: String = "", gutter: String = "") -> String {
+        var lines: [String] = []
+        var line = first
+        var empty = true
+        for word in paragraph.split(separator: " ") {
+            if !empty, line.count + 1 + word.count > width {
+                lines.append(line)
+                line = gutter
+                empty = true
+            }
+            line += (empty ? "" : " ") + word
+            empty = false
+        }
+        return (lines + [line]).joined(separator: "\n")
+    }
+
+    /// The shape the report gave, built from made-up words at the widths
+    /// measured there: no indent on the first line, a gutter of two
+    /// spaces in front of the others, and a fourth line that with the
+    /// fifth's first word is exactly as wide as the widest.
+    static let reportedShape = [
+        prose(34) + ":",
+        prose(148, start: "  - name: "),
+        prose(150, start: "  "),
+        prose(142, start: "  "),
+        prose(46, start: "  rebuild "),
+    ]
+
+    static let narrowExample = """
+    The release needs two changes:
+      - build-cache: the nightly job rebuilds every target even
+      when nothing changed. It should keep the cache between runs
+      and drop only what a changed input touches. A full rebuild
+      stays available.
+    """
+
+    static let narrowExampleCleaned = """
+    The release needs two changes:
+    - build-cache: the nightly job rebuilds every target even when nothing changed. It should keep the cache between runs and drop only what a changed input touches. A full rebuild stays available.
+    """
+
+    @Test func theReportedShapeBecomesOneItemAtTheMargin() {
+        let lines = Self.reportedShape
+        #expect(lines.map(\.count) == [35, 148, 150, 142, 46])
+        #expect(lines[3].count + 1 + "rebuild".count == 150, "the edge the slack is for")
+        let item = lines.dropFirst().map { $0.dropFirst(2) }.joined(separator: " ")
+        #expect(clean(lines.joined(separator: "\n") + "\n") == lines[0] + "\n" + item + "\n")
+        #expect(item.hasPrefix("- name: "))
+    }
+
+    @Test func theNarrowExample() {
+        #expect(clean(Self.narrowExample) == Self.narrowExampleCleaned)
+        let crlf = Self.narrowExample.replacingOccurrences(of: "\n", with: "\r\n") + "\r\n"
+        #expect(clean(crlf) == Self.narrowExampleCleaned.replacingOccurrences(of: "\n", with: "\r\n") + "\r\n")
+    }
+
+    /// Two breaks that are wraps beyond doubt, then the one measured: a
+    /// line that with the next line's first word (`input`, five letters)
+    /// reaches the widest line's 60 columns exactly, one column less, or
+    /// one more.
+    @Test(arguments: [(54, true), (53, false), (55, true)])
+    func aBreakIsAWrapWhenTheNextWordWouldReachTheWidestLinesEnd(_ width: Int, _ wrap: Bool) {
+        let lines = [Self.prose(60), Self.prose(60), Self.prose(width), "input drops"]
+        let text = lines.joined(separator: "\n")
+        let head = lines[..<3].joined(separator: " ")
+        #expect(clean(text) == head + (wrap ? " " : "\n") + "input drops")
+    }
+
+    /// A paragraph copied from behind the gutter: no indent on its first
+    /// line, the gutter in front of the others.
+    @Test func aParagraphWhoseFirstLineLostTheGutterIsJoined() {
+        let paragraph = Self.paragraph(30)
+        #expect(clean(Self.wrapped(paragraph, width: 60, gutter: "  ")) == paragraph)
+    }
+
+    /// Wrapped at a range of widths behind a gutter, text comes back as
+    /// it was written: two paragraphs with a blank line between, then a
+    /// list of several items, their wrapped lines at the gutter or under
+    /// the item's text.
+    @Test(arguments: [48, 57, 66, 80, 93, 120, 150], ["  ", "    "])
+    func wrappedTextComesBackAsItWasWritten(_ width: Int, _ continuation: String) {
+        let paragraphs = [Self.paragraph(45), Self.paragraph(62, from: 3)]
+        let items = [Self.paragraph(38, from: 1), Self.paragraph(9, from: 2), Self.paragraph(51, from: 4)]
+        let wrappedParagraphs: [String] = paragraphs.map { Self.wrapped($0, width: width, first: "  ", gutter: "  ") }
+        let wrappedItems: [String] = items.map { Self.wrapped($0, width: width, first: "  - ", gutter: continuation) }
+        let source: String = (wrappedParagraphs + ["  The changes:\n" + wrappedItems.joined(separator: "\n") + "\n"]).joined(separator: "\n\n")
+        let writtenItems: [String] = items.map { "- " + $0 }
+        let written: String = (paragraphs + ["The changes:\n" + writtenItems.joined(separator: "\n") + "\n"]).joined(separator: "\n\n")
+        #expect(clean(source) == written)
+        #expect(clean(written) == written)
+    }
+
+    /// Real line breaks: short lines under a long one, an address, verse,
+    /// a list of short things, and one long line on its own.
+    static let realLineBreaks: [String] = [
+        [prose(70), "Short line.", "Another short one.", ""].joined(separator: "\n"),
+        "Ada Example\n12 Sample Street\nSpringfield 12345\n",
+        "Roses are red,\nViolets are blue,\nSugar is sweet,\nAnd so are you.\n",
+        "apples\noranges\nlemons and limes\n",
+        [prose(300), ""].joined(separator: "\n"),
+        // One break that looks like a wrap is not enough: a paragraph on
+        // one line with a short line under it looks the same.
+        [prose(70), "Thanks,", "Ada", ""].joined(separator: "\n"),
+        [prose(70), prose(20), ""].joined(separator: "\n"),
+    ]
+
+    @Test(arguments: realLineBreaks)
+    func realLineBreaksStay(_ text: String) {
+        #expect(clean(text) == text)
+        #expect(PastedTextCleanup.joiningWrappedLines(text) == text)
+    }
+
+    /// Verse of nearly one width is told from a wrap only by being
+    /// narrow.
+    @Test func linesOfOneWidthAreAWrapOnlyWhenWide() {
+        let verse = [39, 37, 39, 36].map { Self.prose($0) }
+        #expect(clean(verse.joined(separator: "\n")) == verse.joined(separator: "\n"))
+        let wide = [40, 37, 39, 36].map { Self.prose($0) }
+        #expect(clean(wide.joined(separator: "\n")) == wide.joined(separator: " "))
+    }
+
+    /// Nothing is joined across a blank line or to a line that starts a
+    /// block of its own. The paragraph above shows the text is wrapped.
+    @Test(arguments: ["", "- item", "* item", "12. item", "3) item", "# Heading", "> quoted", "| a | b |", "│ a │ b │", "```", "~~~text", "---", "Note: a label"])
+    func nothingIsJoinedAcrossABoundary(_ boundary: String) {
+        let paragraph = Self.paragraph(30)
+        let rest: String = ["", Self.prose(60), boundary, Self.prose(60), ""].joined(separator: "\n")
+        #expect(clean(Self.wrapped(paragraph, width: 60) + "\n" + rest) == paragraph + "\n" + rest)
+    }
+
+    /// A line that cannot go on: a heading, a quote, a rule, and a line
+    /// that ends in an open bracket, `;`, `:` or `\`. Without these the
+    /// second break would be the text's second wrap.
+    @Test(arguments: ["# ", "> ", "{", "(", "[", ";", ":", "\\"])
+    func aLineThatEndsThereIsNotJoined(_ mark: String) {
+        let first: String = mark.hasSuffix(" ") ? Self.prose(60, start: mark) : Self.prose(59) + mark
+        let text: String = [first, Self.prose(60), "the rest", ""].joined(separator: "\n")
+        #expect(clean(text) == text)
+    }
+
+    /// A closing bracket belongs to the word before it, so a line that
+    /// starts with one is no rest of the line above.
+    @Test(arguments: [")", "]", "}"])
+    func aLineThatStartsWithAClosingBracketIsNotJoined(_ bracket: String) {
+        let text: String = [Self.prose(60), Self.prose(60), bracket + " the rest", ""].joined(separator: "\n")
+        #expect(clean(text) == text)
+    }
+
+    /// Lines that read as code or data, each with lines wide enough to
+    /// pass for a wrap: Python, YAML, JSON, markup, comments.
+    @Test(arguments: [
+        """
+        def total(first, second):
+            first_value = compute_something(first, second, option=True)
+            second_value = compute_other(first_value, second, retries=3)
+            return first_value + second_value
+
+        """,
+        """
+        services:
+          web:
+            image: registry.example.com/team/nightly-build-cache:2026
+            command: serve --keep-cache --between-runs --drop-changed
+            note: synthetic
+          cache:
+            - name: nightly
+              keeps: everything between the runs of the nightly job
+              drops: only what a changed input touches in a target
+
+        """,
+        """
+        [
+          "keeps the cache between the runs of the nightly job",
+          "drops only what a changed input touches in a target"
+        ]
+
+        """,
+        """
+        <entry name="nightly-build-cache" keeps="everything-between-runs">
+        <entry name="release-build-cache" keeps="nothing-between-the-runs">
+        <entry name="other"/>
+
+        """,
+        """
+        // keeps the cache between the runs of the nightly job
+        // drops only what a changed input touches in a target
+        // rebuilds
+
+        """,
+    ])
+    func linesThatReadAsCodeStay(_ text: String) {
+        #expect(clean(text) == text)
+    }
+
+    /// An indent that changes is structure: a block under a line, and a
+    /// block further in than a list item's text.
+    @Test func aChangeOfIndentIsNotAWrap() {
+        let block: String = ["Above.", "", Self.prose(60), Self.prose(60, start: "    "), "    the rest", ""].joined(separator: "\n")
+        #expect(clean(block) == block)
+        let underItem: String = [Self.prose(60, start: "- "), Self.prose(60, start: "      "), "      the rest", ""].joined(separator: "\n")
+        #expect(clean(underItem) == underItem)
+    }
+
+    /// Text without spaces between its words has no next word to
+    /// measure.
+    @Test func textWithoutSpacesBetweenWordsStays() {
+        let line = String(repeating: "あいうえお", count: 9)
+        let text = "\(line)\n\(line)\n\(line)\n"
+        #expect(clean(text) == text)
+    }
+
+    /// Code in a fence is left alone however wide; the prose around it
+    /// is joined, and so is prose in a selection that starts inside the
+    /// fence.
+    @Test func aCodeFenceIsLeftAloneAndTheProseAroundItJoined() {
+        let paragraph = Self.paragraph(30)
+        let codeLines: [String] = [60, 60, 20].map { Self.prose($0) }
+        let code: String = codeLines.joined(separator: "\n") + "\n"
+        let before: String = "```\n" + Self.prose(60) + "\n"
+        let selected: String = code + "```\n" + Self.wrapped(paragraph, width: 60) + "\n"
+        let cleaned: String = code + "```\n" + paragraph + "\n"
+        #expect(clean(before + selected) == before + cleaned)
+        #expect(PastedTextCleanup.outputs(fullText: before + selected, selections: [range(of: selected, after: before)]) == [cleaned])
+        // Unfenced, the same lines are a wrapped paragraph.
+        #expect(clean(code) == codeLines.joined(separator: " ") + "\n")
+    }
+
+    /// A line with a pipe reads as a table's row and is left out, so a
+    /// wrapped paragraph that has one is joined around it only.
+    @Test func aLineWithAPipeStaysOutOfTheJoins() {
+        let piped = Self.prose(60, start: "run ls | wc and ")
+        let lines: [String] = [Self.prose(60), piped, Self.prose(60), Self.prose(60), "the rest"]
+        let cleaned: String = [lines[0], piped, lines[2...].joined(separator: " ")].joined(separator: "\n")
+        #expect(clean(lines.joined(separator: "\n")) == cleaned)
+    }
+
+    @Test func aTableNextToWrappedProseIsNotJoined() {
+        let paragraph = Self.paragraph(30)
+        let wrapped = Self.wrapped(paragraph, width: 60)
+        let text: String = [wrapped, Self.markdownTable, wrapped, ""].joined(separator: "\n")
+        let cleaned: String = [paragraph, Self.markdownTable, paragraph, ""].joined(separator: "\n")
+        #expect(clean(text) == cleaned)
+    }
+
+    /// A selection is cleaned on its own: the item alone loses the
+    /// gutter as an indent its lines share.
+    @Test func aSelectedItemIsJoinedOnItsOwn() {
+        let before = "The release needs two changes:\n"
+        let selected = String(Self.narrowExample.dropFirst(before.count))
+        #expect(PastedTextCleanup.outputs(fullText: Self.narrowExample, selections: [range(of: selected, after: before)])
+            == [String(Self.narrowExampleCleaned.dropFirst(before.count))])
+    }
+
+    /// Two long lines of nearly one length, each with a short line under
+    /// it, would be joined to those on a second run. Text that cleans to
+    /// that is not joined at all, so a second run changes nothing.
+    @Test func joinsASecondRunWouldExtendAreNotMade() {
+        let block: String = [Self.prose(60), Self.prose(60), Self.prose(20), "Thanks,"].joined(separator: "\n")
+        let text: String = [block, "", block, ""].joined(separator: "\n")
+        #expect(PastedTextCleanup.joiningWrappedLines(text) != text, "the pass alone joins")
+        #expect(clean(text) == text)
+        // One such block has nothing to be mistaken for a width.
+        let joined: String = [Self.prose(60), Self.prose(60), Self.prose(20)].joined(separator: " ") + "\nThanks,\n"
+        #expect(clean(block + "\n") == joined)
+        #expect(clean(joined) == joined)
+    }
+
+    // MARK: List indent (#335)
+
+    @Test func aListUnderAnUnindentedLineMovesToTheMargin() {
+        #expect(clean("Two changes:\n  - one\n  - two\n") == "Two changes:\n- one\n- two\n")
+        #expect(clean("Two changes:\n\n 1. one\n 2. two\n") == "Two changes:\n\n1. one\n2. two\n")
+        #expect(clean("# Changes\n   * one\n   * two\n\nAfter.\n") == "# Changes\n* one\n* two\n\nAfter.\n")
+    }
+
+    /// Everything under the line moves with the list: nested items, an
+    /// item's other lines, a fence in an item, items after a blank line.
+    @Test func whatStandsUnderTheListKeepsItsPlaceRelativeToIt() {
+        let text = "Two changes:\n  - one\n    - nested\n      deeper text\n\n  - two\n    ```\n      code\n    ```\n  a line at the gutter\nAfter.\n"
+        #expect(clean(text) == "Two changes:\n- one\n  - nested\n    deeper text\n\n- two\n  ```\n    code\n  ```\na line at the gutter\nAfter.\n")
+    }
+
+    /// A line that reaches the margin may have a list under it in turn.
+    @Test func aListUnderALineThatMovedMovesToo() {
+        let text = "Two changes:\n  - one\n\n  And then:\n    - two\n"
+        #expect(clean(text) == "Two changes:\n- one\n\nAnd then:\n- two\n")
+    }
+
+    /// Not a list a few spaces in under an unindented line: a body, a
+    /// nested list, a list under a YAML key, a list four spaces in or
+    /// behind a tab, a list with a line less far in than it, a list in a
+    /// code fence, and a list under an item's own unindented line.
+    @Test(arguments: [
+        "def f():\n    return 1\n",
+        "- one\n  - nested\n  - nested too\n",
+        "- one\nits own line\n  - nested\n",
+        "services:\n  - name: web\n    image: example\n  - name: cache\n",
+        "config:\n  items:\n    - one\n    - two\n",
+        "Two changes:\n    - one\n    - two\n",
+        "Two changes:\n\t- one\n\t- two\n",
+        "Two changes:\n  - one\n - two\n",
+        "Two changes:\n  text first\n  - one\n",
+        "```\nTwo changes:\n  - one\n  - two\n```\n",
+        "Two changes:\n  - one\n  ```\ncode at the margin\n  ```\n",
+    ])
+    func whatIsNotAListUnderAnUnindentedLineStays(_ text: String) {
+        #expect(clean(text) == text)
+        #expect(PastedTextCleanup.removingListIndent(text) == text)
+    }
+
+    @Test func aSelectionInsideAFenceKeepsItsListIndent() {
+        let before = "```\n"
+        let selected = "Two changes:\n  - one\n  - two\n"
+        let note = before + selected + "```\n"
+        #expect(PastedTextCleanup.outputs(fullText: note, selections: [range(of: selected, after: before)]) == [selected])
+        #expect(PastedTextCleanup.outputs(fullText: selected, selections: [NSRange(location: 0, length: (selected as NSString).length)]) == ["Two changes:\n- one\n- two\n"])
+    }
+
+    /// Cleaning what was cleaned changes nothing more (#335's fixtures).
+    static let wrappedFixtures: [String] = {
+        let short = wrapped(Self.paragraph(30), width: 60)
+        let block = [prose(60), prose(60), prose(20), "Thanks,"]
+        var fixtures: [String] = realLineBreaks
+        fixtures.append(reportedShape.joined(separator: "\n") + "\n")
+        fixtures.append(narrowExample)
+        fixtures.append(narrowExample.replacingOccurrences(of: "\n", with: "\r\n"))
+        fixtures.append([prose(60), prose(60), prose(53), "input drops"].joined(separator: "\n"))
+        fixtures.append(wrapped(Self.paragraph(30), width: 60, gutter: "  "))
+        fixtures.append([wrapped(Self.paragraph(45), width: 80, first: "  ", gutter: "  "), "", "  The changes:",
+                         wrapped(Self.paragraph(38), width: 80, first: "  - ", gutter: "    "), ""].joined(separator: "\n"))
+        fixtures.append([prose(40), prose(37), prose(39), prose(36)].joined(separator: "\n"))
+        fixtures.append([short, "", prose(60), "- item", prose(60), ""].joined(separator: "\n"))
+        fixtures.append([prose(60), prose(60, start: "run ls | wc and "), prose(60), prose(60), "the rest"].joined(separator: "\n"))
+        fixtures.append([short, ruledTable, short, ""].joined(separator: "\n"))
+        fixtures.append((block + [""] + block).joined(separator: "\n"))
+        fixtures.append("Two changes:\n  - one\n    - nested\n      deeper text\n\n  - two\n    ```\n      code\n    ```\n  a line at the gutter\nAfter.\n")
+        fixtures.append("Two changes:\n  - one\n\n  And then:\n    - two\n")
+        fixtures.append("  Two changes:  \n    - one\n    - two\n")
+        return fixtures
+    }()
+
+    @Test(arguments: wrappedFixtures)
+    func cleaningWrappedTextTwiceIsCleaningOnce(_ text: String) {
+        let once = clean(text)
+        #expect(clean(once) == once)
+    }
+
     // MARK: Together
 
     @Test func everyPassRunsInOrder() {
-        #expect(PastedTextCleanup.Pass.allCases == [.escapeCodes, .commonIndent, .tables, .trailingWhitespace])
+        #expect(PastedTextCleanup.Pass.allCases == [.escapeCodes, .wrappedLines, .commonIndent, .listIndent, .tables, .trailingWhitespace])
     }
 
     @Test func textWithNothingToCleanIsReturnedAsItIs() {

@@ -37,6 +37,31 @@ struct CleanUpPastedTextTests {
         window.close()
     }
 
+    /// Lines a terminal wrapped and a list behind its gutter (#335): one
+    /// step, like any other clean-up.
+    @Test func wrappedLinesAreJoinedInOneUndoStep() async {
+        let source = """
+        The release needs two changes:
+          - build-cache: the nightly job rebuilds every target even
+          when nothing changed. It should keep the cache between runs
+          and drop only what a changed input touches. A full rebuild
+          stays available.
+
+        """
+        let (window, view) = host(source)
+        await view.run(.cleanUpPastedText).value
+        #expect(view.string == """
+        The release needs two changes:
+        - build-cache: the nightly job rebuilds every target even when nothing changed. It should keep the cache between runs and drop only what a changed input touches. A full rebuild stays available.
+
+        """)
+        #expect(view.undoManager?.undoActionName == "Clean Up Pasted Text")
+        view.undoManager?.undo()
+        #expect(view.string == source)
+        #expect(view.undoManager?.canUndo == false, "it was one step")
+        window.close()
+    }
+
     @Test func onlyTheSelectionChanges() async {
         let before = "  kept as it is  \n\n"
         let after = "\n  and this too  \n"
