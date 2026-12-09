@@ -44,36 +44,34 @@ public enum PastedTextCleanup {
     /// still open where `text` starts.
     ///
     /// Joining lines changes which line is the widest, which is what the
-    /// joins were decided by. So when lines were joined, the result is
-    /// cleaned once more: if that would join again, the evidence was not
-    /// of a terminal's width (two long lines of nearly one length, each
-    /// with a short line under it, look like one more wrap), and the text
-    /// is cleaned without the joins instead.
+    /// joins were decided by, and so does an indent that goes after
+    /// them. So the result is cleaned once more: if that would join
+    /// again, the evidence was not of a terminal's width (two long lines
+    /// of nearly one length, each with a short line under it, look like
+    /// one more wrap), and the text is cleaned without the joins instead.
     public static func clean(_ text: String, after preceding: String = "") -> String {
-        let cleaned = run(Pass.allCases, on: text, after: preceding)
-        guard cleaned.joined else { return cleaned.text }
-        if run(Pass.allCases, on: cleaned.text, after: preceding).text == cleaned.text { return cleaned.text }
-        // What comes back must itself be clean, so the text without the
-        // joins gets the same look: it is the answer unless it has joins
-        // of its own that hold.
-        let plain = run(Pass.allCases.filter { $0 != .wrappedLines }, on: text, after: preceding).text
-        let again = run(Pass.allCases, on: plain, after: preceding).text
-        return run(Pass.allCases, on: again, after: preceding).text == again ? again : plain
-    }
-
-    /// `passes` over `text`, and whether lines were joined on the way.
-    static func run(_ passes: [Pass], on text: String, after preceding: String) -> (text: String, joined: Bool) {
         // The fence a run on the whole text has open where `text` starts.
         // That run looks for fences after the escape codes have gone, so
         // an opening line behind a colour code counts here too.
-        var fence = openFence(atEndOf: removingEscapeCodes(preceding))
-        var joined = false
+        let fence = openFence(atEndOf: removingEscapeCodes(preceding))
+        let cleaned = run(Pass.allCases, on: text, in: fence)
+        if run(Pass.allCases, on: cleaned.text, in: cleaned.fence).text == cleaned.text { return cleaned.text }
+        // What comes back must itself be clean, so the text without the
+        // joins gets the same look: it is the answer unless it has joins
+        // of its own that hold.
+        let plain = run(Pass.allCases.filter { $0 != .wrappedLines }, on: text, in: fence)
+        let again = run(Pass.allCases, on: plain.text, in: plain.fence)
+        return run(Pass.allCases, on: again.text, in: again.fence).text == again.text ? again.text : plain.text
+    }
+
+    /// `passes` over `text`, which starts inside `fence`, and that fence
+    /// as it stands in front of the result.
+    static func run(_ passes: [Pass], on text: String, in fence: Fence?) -> (text: String, fence: Fence?) {
+        var fence = fence
         let result = passes.reduce(text) { text, pass in
             switch pass {
             case .wrappedLines:
-                let result = joiningWrappedLines(text, in: fence)
-                joined = result != text
-                return result
+                return joiningWrappedLines(text, in: fence)
             case .commonIndent:
                 // The indent about to go moves this text's lines to the
                 // left and the fence's opening line, in `preceding`, not
@@ -89,7 +87,7 @@ public enum PastedTextCleanup {
                 return pass.apply(text)
             }
         }
-        return (result, joined)
+        return (result, fence)
     }
 
     /// What a run on a note puts in place of each non-empty selected range,

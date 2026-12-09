@@ -847,6 +847,24 @@ import Testing
         #expect(clean(joined) == joined)
     }
 
+    /// An indent that goes after the joins were decided narrows the
+    /// widest line (a list moved to the margin) or leaves the first line
+    /// without one (a shared indent), and a second run would then join
+    /// what the first did not. Such text is joined the first time.
+    @Test func joinsOnlyASecondRunWouldMakeAreMadeAtOnce() {
+        let line = Self.prose(56, start: "aa ")
+        let item = Self.prose(60, start: "  - ")
+        let underAList: String = [line, line, line, "# Two changes", item, item, ""].joined(separator: "\n")
+        #expect(PastedTextCleanup.joiningWrappedLines(underAList) == underAList, "the pass alone joins nothing")
+        let items = String(item.dropFirst(2))
+        #expect(clean(underAList) == [[line, line, line].joined(separator: " "), "# Two changes", items, items, ""].joined(separator: "\n"))
+
+        let lines = [Self.prose(60, start: "  "), Self.prose(60, start: "    "), "    the rest"]
+        let indented: String = lines.joined(separator: "\n") + "\n"
+        #expect(PastedTextCleanup.joiningWrappedLines(indented) == indented, "the pass alone joins nothing")
+        #expect(clean(indented) == lines.map { $0.drop(while: { $0 == " " }) }.joined(separator: " ") + "\n")
+    }
+
     // MARK: List indent (#335)
 
     @Test func aListUnderAnUnindentedLineMovesToTheMargin() {
@@ -918,6 +936,9 @@ import Testing
         fixtures.append("Two changes:\n  - one\n    - nested\n      deeper text\n\n  - two\n    ```\n      code\n    ```\n  a line at the gutter\nAfter.\n")
         fixtures.append("Two changes:\n  - one\n\n  And then:\n    - two\n")
         fixtures.append("  Two changes:  \n    - one\n    - two\n")
+        let line = prose(56, start: "aa ")
+        fixtures.append([line, line, line, "# Two changes", prose(60, start: "  - "), prose(60, start: "  - "), ""].joined(separator: "\n"))
+        fixtures.append([prose(60, start: "  "), prose(60, start: "    "), "    the rest", ""].joined(separator: "\n"))
         return fixtures
     }()
 
