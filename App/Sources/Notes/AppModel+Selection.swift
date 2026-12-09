@@ -37,6 +37,33 @@ extension AppModel {
         if narrowed != listSelection { listSelection = narrowed }
     }
 
+    // MARK: Previous and Next Note
+
+    /// The note Note ▸ Previous Note or Next Note would open (#337): the
+    /// one above or below in the list as shown, with the filter or the
+    /// similar notes in force. Nil at the list's ends.
+    func neighbor(_ step: NoteListSelection.Step) -> UUID? {
+        NoteListSelection.neighbor(step, of: listSelection, shown: shownNoteIDs)
+    }
+
+    /// Opens that note and leaves the keyboard where it was: from the
+    /// editor (or its find widget) the note's editor has it, as for any
+    /// note opened; from the list or the filter field it stays there.
+    func open(_ step: NoteListSelection.Step) {
+        guard let id = neighbor(step) else { return }
+        refreshEditorFocus()
+        openingQuietly = editorHasFocus ? nil : id
+        selection = id
+    }
+
+    /// Whether the editor loading note `id` takes the keyboard: always,
+    /// except for the note `open(_:)` is opening from outside the editor.
+    func editorTakesKeyboard(opening id: UUID) -> Bool {
+        guard openingQuietly == id else { return true }
+        openingQuietly = nil
+        return false
+    }
+
     // MARK: Delete
 
     /// Delete from the list, a menu or ⌘⌫. One note goes at once; two or
@@ -61,6 +88,32 @@ extension AppModel {
         guard ids.count > 1 else { return }
         let catalog = (try? store.labelCatalog()) ?? labelCatalog
         labelsSheet = SeveralNotesLabels(noteIDs: ids, common: catalog.commonLabelIDs(of: ids))
+    }
+
+    /// Those of the selected notes that carry a label: what Note ▸ Remove
+    /// All Labels would change (#337). None disables the item.
+    var notesToUnlabel: [UUID] {
+        labelCatalog.labelled(among: selectedNotes)
+    }
+
+    /// Remove All Labels, for the open note or every selected one. One
+    /// note that carries labels loses them at once; two or more ask first,
+    /// since there is no undo. Read from the store, as the sheet reads.
+    func requestRemoveAllLabels(from ids: [UUID]) {
+        let catalog = (try? store.labelCatalog()) ?? labelCatalog
+        let labelled = catalog.labelled(among: ids)
+        if labelled.count > 1 {
+            removeLabelsQuestion = labelled
+        } else if !labelled.isEmpty {
+            setLabels([], on: labelled)
+        }
+    }
+
+    /// The question's Remove: exactly the notes it counted.
+    func confirmRemoveAllLabels() {
+        guard let ids = removeLabelsQuestion else { return }
+        removeLabelsQuestion = nil
+        setLabels([], on: ids)
     }
 
     /// The sheet's Apply: exactly `labelIDs` on every one of the notes, in

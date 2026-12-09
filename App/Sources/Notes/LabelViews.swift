@@ -251,14 +251,19 @@ extension FocusedValues {
     @Entry var labelsPopover: Binding<Bool>?
 }
 
-/// Note ▸ Labels… (⌃⌘L) and Delete. No key-binding preset uses ⌃⌘L. With
-/// several notes selected both are for all of them (#336): Labels… opens
-/// their sheet, and Delete asks first.
+/// Note ▸ Labels… (⌃⌘L), Remove All Labels (⌃⌥⌘L), Previous Note (⌥⌘↑),
+/// Next Note (⌥⌘↓) and Delete. No key-binding preset uses any of the four
+/// keys, so they reach the menu from the editor too, and as menu keys they
+/// work with the list or the filter field holding the keyboard (#337). With
+/// several notes selected the label items and Delete are for all of them
+/// (#336): Labels… opens their sheet, and Delete asks first.
 struct NoteCommands: Commands {
     let model: AppModel?
     @FocusedValue(\.labelsPopover) private var labelsPopover
 
     private var selected: [UUID] { model?.selectedNotes ?? [] }
+    /// The selected notes that carry a label; more than one is asked about.
+    private var labelled: [UUID] { model?.notesToUnlabel ?? [] }
 
     var body: some Commands {
         CommandMenu("Note") {
@@ -267,6 +272,17 @@ struct NoteCommands: Commands {
             }
             .keyboardShortcut("l", modifiers: [.control, .command])
             .disabled(selected.count <= 1 && labelsPopover == nil)
+            Button(labelled.count > 1 ? "Remove All Labels…" : "Remove All Labels") { model?.requestRemoveAllLabels(from: selected) }
+                .keyboardShortcut("l", modifiers: [.control, .option, .command])
+                .disabled(labelled.isEmpty)
+            Divider()
+            // Through the list as shown; at its ends there is nowhere to go.
+            Button("Previous Note") { model?.open(.previous) }
+                .keyboardShortcut(.upArrow, modifiers: [.option, .command])
+                .disabled(model?.neighbor(.previous) == nil)
+            Button("Next Note") { model?.open(.next) }
+                .keyboardShortcut(.downArrow, modifiers: [.option, .command])
+                .disabled(model?.neighbor(.next) == nil)
             Divider()
             // ⌘⌫ is the list's own key (`NoteListDeleteKey`), not this
             // item's: as a menu key it would also fire while a title or the

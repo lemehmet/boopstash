@@ -14,10 +14,13 @@ public enum EditorCommand: String, CaseIterable, Codable, Sendable {
     case toggleComment
     case pasteAsMarkdown
     case formatDocument, formatJSONSortingKeys
+    /// Edit ▸ Clean Up Pasted Text (⌃⌘V in every preset).
+    case cleanUpPastedText
     case find, findAndReplace, findNext, findPrevious, useSelectionForFind
     case toggleMatchCase, toggleWholeWord, toggleRegex, replaceOne, replaceAll
-    /// Table selection: in no preset, so bound only through
-    /// `keybindings.json`; the Edit menu's Table items do the same.
+    /// Table selection: ⌃⌥C, ⌃⌥R, ⌃⌥L and ⌃⌥T in every preset, as the
+    /// Edit menu's Table items. Drag Selects Cells is in no preset, so it
+    /// is bound only through `keybindings.json`.
     case selectTableCell, selectTableRow, selectTableColumn, selectTable, toggleDragSelectsCells
 }
 
@@ -131,6 +134,14 @@ public enum KeymapPreset: String, CaseIterable, Codable, Sendable {
         KeyChord("w", [.command, .option]): .toggleWholeWord,
         KeyChord("r", [.command, .option]): .toggleRegex,
         KeyChord("enter", [.command, .option]): .replaceAll,
+        // BoopStash's own commands, which no editor has a key for: the
+        // table's first letters (L for coLumn, C being the cell's) and, for
+        // the cleanup, a paste key.
+        KeyChord("c", [.control, .option]): .selectTableCell,
+        KeyChord("r", [.control, .option]): .selectTableRow,
+        KeyChord("l", [.control, .option]): .selectTableColumn,
+        KeyChord("t", [.control, .option]): .selectTable,
+        KeyChord("v", [.control, .command]): .cleanUpPastedText,
     ]
 
     static let vsCodeOnly: [KeyChord: EditorCommand] = [
@@ -144,6 +155,12 @@ public enum KeymapPreset: String, CaseIterable, Codable, Sendable {
         KeyChord("[", [.command, .option]): .fold,
         KeyChord("]", [.command, .option]): .unfold,
         KeyChord("f", [.option, .shift]): .formatDocument,
+        // VS Code's own Fold All is a key sequence (⌘K ⌘0), which a chord
+        // cannot be: ⇧⌥⌘[ and ⇧⌥⌘], beside ⌥⌘[ and ⌥⌘]. A key pressed
+        // with Shift arrives as the character Shift makes of it, so the
+        // chords name `{` and `}`, as the Emacs preset's ⌥⇧< does.
+        KeyChord("{", [.command, .option, .shift]): .foldAll,
+        KeyChord("}", [.command, .option, .shift]): .unfoldAll,
     ]
 
     static let jetBrainsOnly: [KeyChord: EditorCommand] = [
@@ -174,6 +191,11 @@ public enum KeymapPreset: String, CaseIterable, Codable, Sendable {
         KeyChord("<", [.option, .shift]): .moveToDocumentStart,
         KeyChord(">", [.option, .shift]): .moveToDocumentEnd,
         KeyChord("s", .control): .find,
+        // Emacs has no folding keys a single chord can carry: VS Code's.
+        KeyChord("[", [.command, .option]): .fold,
+        KeyChord("]", [.command, .option]): .unfold,
+        KeyChord("{", [.command, .option, .shift]): .foldAll,
+        KeyChord("}", [.command, .option, .shift]): .unfoldAll,
     ]
 
     /// Layered over any preset for people whose fingers learned on Linux.

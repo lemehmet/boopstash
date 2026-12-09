@@ -21,6 +21,19 @@ breaking changes may land in a minor release.
   on a note outside the selection acts on that note only, and after a
   filter change the actions reach only the selected notes still listed
   (#336).
+- **Mac: keys for table selection, cleanup, folding, moving between notes
+  and labels.** In every key-binding preset ⌃⌥C, ⌃⌥R, ⌃⌥L and ⌃⌥T select
+  the cell, row, column or table at the caret, and ⌃⌘V runs Clean Up Pasted
+  Text. Fold All and Unfold All are ⇧⌥⌘[ and ⇧⌥⌘] in the VS Code and Emacs
+  presets, and the Emacs preset gets VS Code's ⌥⌘[ and ⌥⌘] for Fold and
+  Unfold. Note ▸ Previous Note (⌥⌘↑) and Next Note (⌥⌘↓) move through the
+  list as it is shown and stop at its ends, from the editor, the list or
+  the filter, and leave the keyboard where it was. Note ▸ Remove All Labels
+  (⌃⌥⌘L) takes every label off the open note or the selected notes, and
+  asks first when more than one note would change. The editor's new keys
+  can be changed in `keybindings.json` like any other; Clean Up Pasted
+  Text is the new `cleanUpPastedText` command there. Help lists the keys
+  (#337).
 
 ### Fixed
 

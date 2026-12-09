@@ -32,4 +32,28 @@ public enum NoteListSelection {
     public static func targets(clicked: UUID, selected: [UUID]) -> [UUID] {
         selected.contains(clicked) ? selected : [clicked]
     }
+
+    /// Which way Note ▸ Previous Note and Next Note move (#337).
+    public enum Step: Sendable {
+        case previous, next
+    }
+
+    /// The note Previous Note or Next Note opens: the one above or below
+    /// the selection in the list as shown, nil at the list's ends, so the
+    /// commands stop there and do not wrap. With several notes selected
+    /// the move is from the topmost of them upward and the lowest downward,
+    /// as the arrow keys move in a list. With nothing selected, or with the
+    /// open note no longer in the list, Next is the first note and Previous
+    /// the last, which is also what the arrow keys do.
+    public static func neighbor(_ step: Step, of selected: Set<UUID>, shown: [UUID]) -> UUID? {
+        let positions = shown.indices.filter { selected.contains(shown[$0]) }
+        switch step {
+        case .previous:
+            guard let top = positions.first else { return shown.last }
+            return top > shown.startIndex ? shown[top - 1] : nil
+        case .next:
+            guard let bottom = positions.last else { return shown.first }
+            return bottom + 1 < shown.endIndex ? shown[bottom + 1] : nil
+        }
+    }
 }

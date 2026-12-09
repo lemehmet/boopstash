@@ -66,6 +66,37 @@ note outside the selection acts on that note alone.
 If a filter hides some of the selected notes, they leave the selection: the
 actions reach only notes you can see.
 
+## Keys
+
+The Note menu's keys work with the editor, the list or the filter holding
+the keyboard:
+
+| Key | Command |
+| --- | --- |
+| ⌥⌘↑ and ⌥⌘↓ | **Previous Note** and **Next Note**: through the list as it is shown (filtered, or the similar notes), stopping at its ends. The keyboard stays where it was: in the editor it is the next note's editor, in the list or the filter it stays there. |
+| ⌃⌘L | **Labels…** for the open note, or for all the selected notes. |
+| ⌃⌥⌘L | **Remove All Labels** from the open note, or from every selected note; it asks first when more than one note would lose labels. |
+
+In the editor, the keys follow the preset chosen in **Settings ▸ Keyboard**
+(VS Code, JetBrains or Emacs). BoopStash's own commands have the same keys in
+all three:
+
+| Key | Command |
+| --- | --- |
+| ⌃⌥C, ⌃⌥R, ⌃⌥L, ⌃⌥T | **Select Cell**, **Select Row**, **Select Column** and **Select Table**, with the caret in a table (Edit ▸ Table). |
+| ⌃⌘V | **Clean Up Pasted Text**. |
+| ⌥⇧⌘V | **Paste as Markdown**. |
+| ⌥⌘[ and ⌥⌘] | **Fold** and **Unfold** the block at the caret, in VS Code and Emacs; ⌘- and ⌘= in JetBrains. |
+| ⇧⌥⌘[ and ⇧⌥⌘] | **Fold All** and **Unfold All**, in VS Code and Emacs; in JetBrains they are in Edit ▸ Folding. |
+
+Any editor key can be changed or taken away in `keybindings.json`
+(**Settings ▸ Keyboard ▸ Show keybindings.json**), which is in VS Code's
+format: `{"key": "ctrl+cmd+v", "command": "-cleanUpPastedText"}` takes ⌃⌘V
+away from the cleanup. A key pressed with Shift is named by the character
+Shift makes of it, so ⇧⌥⌘[ is `shift+alt+cmd+{`. While VoiceOver is on it
+keeps ⌃⌥ with a letter for itself; the table commands are then in
+Edit ▸ Table.
+
 ## Command line
 
 The app carries a sandboxed `boopstash` command. The Homebrew cask puts

@@ -59,6 +59,91 @@ import Testing
         #expect(Keymap(preset: .emacs).command(for: KeyChord("s", .control)) == .find)
     }
 
+    // MARK: Keys for BoopStash's own commands (#337)
+
+    static let layerings = KeymapPreset.allCases.flatMap { preset in [false, true].map { (preset, $0) } }
+
+    @Test(arguments: layerings)
+    func tableSelectionAndCleanupHaveKeysInEveryPreset(_ preset: KeymapPreset, linuxHabits: Bool) {
+        let keymap = Keymap(preset: preset, linuxHabits: linuxHabits)
+        #expect(keymap.command(for: KeyChord("c", [.control, .option])) == .selectTableCell)
+        #expect(keymap.command(for: KeyChord("r", [.control, .option])) == .selectTableRow)
+        #expect(keymap.command(for: KeyChord("l", [.control, .option])) == .selectTableColumn)
+        #expect(keymap.command(for: KeyChord("t", [.control, .option])) == .selectTable)
+        #expect(keymap.command(for: KeyChord("v", [.control, .command])) == .cleanUpPastedText)
+        #expect(!keymap.bindings.values.contains(.toggleDragSelectsCells), "left to keybindings.json")
+    }
+
+    @Test(arguments: [KeymapPreset.vsCode, .emacs])
+    func foldingKeysAreVSCodesWithFoldAllBesideThem(_ preset: KeymapPreset) {
+        let keymap = Keymap(preset: preset)
+        #expect(keymap.command(for: KeyChord("[", [.command, .option])) == .fold)
+        #expect(keymap.command(for: KeyChord("]", [.command, .option])) == .unfold)
+        // ⇧⌥⌘[ and ⇧⌥⌘]: with Shift the key arrives as { and }.
+        #expect(keymap.command(for: KeyChord("{", [.command, .option, .shift])) == .foldAll)
+        #expect(keymap.command(for: KeyChord("}", [.command, .option, .shift])) == .unfoldAll)
+    }
+
+    @Test func jetBrainsKeepsItsOwnFoldingKeys() {
+        let keymap = Keymap(preset: .jetBrains)
+        #expect(keymap.command(for: KeyChord("-", .command)) == .fold)
+        #expect(keymap.command(for: KeyChord("=", .command)) == .unfold)
+        #expect(keymap.command(for: KeyChord("{", [.command, .option, .shift])) == nil)
+        #expect(keymap.command(for: KeyChord("[", [.command, .option])) == nil)
+    }
+
+    /// A preset is the shared table, then its own, then perhaps the Linux
+    /// layer, each winning over the one before: a chord in two of them would
+    /// be a binding displaced without anyone saying so. (A chord twice in
+    /// one table is a dictionary literal with a duplicate key, which traps
+    /// as soon as the table is read.)
+    @Test func noChordIsBoundTwiceAcrossAPresetsLayers() {
+        let own: [(KeymapPreset, [KeyChord: EditorCommand])] = [
+            (.vsCode, KeymapPreset.vsCodeOnly), (.jetBrains, KeymapPreset.jetBrainsOnly), (.emacs, KeymapPreset.emacsOnly),
+        ]
+        for (preset, table) in own {
+            let twice = Set(KeymapPreset.shared.keys).intersection(table.keys)
+            #expect(twice.isEmpty, "\(preset): \(twice.map(\.description).sorted()) also in the shared table")
+            let layered = Set(KeymapPreset.linuxHabits.keys).intersection(Set(KeymapPreset.shared.keys).union(table.keys))
+            #expect(layered.isEmpty, "\(preset): \(layered.map(\.description).sorted()) also in the Linux layer")
+            #expect(preset.bindings.count == KeymapPreset.shared.count + table.count)
+        }
+    }
+
+    /// The keys #337 added displaced nothing: every binding the presets had
+    /// before it is still there, with and without the Linux layer.
+    @Test(arguments: layerings)
+    func theBindingsFromBeforeAreAllStillThere(_ preset: KeymapPreset, linuxHabits: Bool) throws {
+        let before: [(String, EditorCommand)] = [
+            ("cmd+alt+c", .toggleMatchCase), ("cmd+alt+r", .toggleRegex), ("cmd+alt+w", .toggleWholeWord),
+            ("cmd+alt+shift+v", .pasteAsMarkdown), ("cmd+alt+f", .findAndReplace), ("cmd+alt+enter", .replaceAll),
+        ] + (preset == .vsCode ? [("cmd+alt+[", .fold), ("cmd+alt+]", .unfold), ("cmd+[", .unindentLines), ("cmd+]", .indentLines), ("alt+shift+f", .formatDocument)] : [])
+            + (preset == .jetBrains ? [("cmd+alt+l", .formatDocument), ("cmd+shift+-", .foldAll), ("cmd+shift+=", .unfoldAll)] : [])
+            + (preset == .emacs ? [("ctrl+a", .moveToLineStart), ("ctrl+k", .deleteToLineEnd), ("alt+shift+<", .moveToDocumentStart), ("alt+shift+>", .moveToDocumentEnd)] : [])
+            + (linuxHabits ? [("ctrl+left", .moveWordLeft), ("ctrl+right", .moveWordRight), ("ctrl+backspace", .deleteWordBackward)] : [])
+        let keymap = Keymap(preset: preset, linuxHabits: linuxHabits)
+        for (key, command) in before {
+            #expect(keymap.command(for: try #require(KeyChord(parsing: key))) == command, "\(key)")
+        }
+    }
+
+    @Test func cleanUpPastedTextIsACommandKeybindingsCanNameAndRemove() throws {
+        #expect(EditorCommand(rawValue: "cleanUpPastedText") == .cleanUpPastedText)
+        let chord = KeyChord("v", [.control, .command])
+        let removed = try Keymap.overrides(fromJSON: Data(#"[{"key": "ctrl+cmd+v", "command": "-cleanUpPastedText"}]"#.utf8))
+        #expect(removed.problems.isEmpty)
+        for preset in KeymapPreset.allCases {
+            let keymap = Keymap(preset: preset, overrides: removed.overrides)
+            #expect(keymap.command(for: chord) == nil, "\(preset)")
+            #expect(keymap.problems.isEmpty)
+        }
+        let moved = try Keymap.overrides(fromJSON: Data(#"[{"key": "ctrl+shift+v", "command": "cleanUpPastedText"}]"#.utf8))
+        let keymap = Keymap(overrides: moved.overrides)
+        #expect(keymap.command(for: KeyChord("v", [.control, .shift])) == .cleanUpPastedText)
+        #expect(keymap.command(for: chord) == .cleanUpPastedText, "the preset's key stays until it is removed")
+        #expect(keymap.problems.isEmpty)
+    }
+
     // MARK: Parsing
 
     @Test(arguments: [

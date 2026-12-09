@@ -43,26 +43,33 @@ struct NoteList: View {
 
     var body: some View {
         // ⌘ click, ⇧ click and ⌘A select several notes (#336).
-        List(selection: $model.listSelection) {
-            if let id = model.similarTo {
-                // Similar notes in place of the list (#157).
-                Section {
-                    ForEach(model.related) { row($0, related: true) }
-                } header: {
-                    HStack {
-                        Text("Similar to \(model.note(id: id)?.title ?? "this note")").lineLimit(1)
-                        Spacer()
-                        Button("Done") { model.similarTo = nil }.buttonStyle(.borderless)
-                    }
-                }
-            } else {
-                ForEach(model.notes) { row($0) }
-                if !model.related.isEmpty {
-                    // Close in meaning, though the words differ (#157).
-                    Section("Similar in meaning") {
+        ScrollViewReader { proxy in
+            List(selection: $model.listSelection) {
+                if let id = model.similarTo {
+                    // Similar notes in place of the list (#157).
+                    Section {
                         ForEach(model.related) { row($0, related: true) }
+                    } header: {
+                        HStack {
+                            Text("Similar to \(model.note(id: id)?.title ?? "this note")").lineLimit(1)
+                            Spacer()
+                            Button("Done") { model.similarTo = nil }.buttonStyle(.borderless)
+                        }
+                    }
+                } else {
+                    ForEach(model.notes) { row($0) }
+                    if !model.related.isEmpty {
+                        // Close in meaning, though the words differ (#157).
+                        Section("Similar in meaning") {
+                            ForEach(model.related) { row($0, related: true) }
+                        }
                     }
                 }
+            }
+            // A note opened from the keyboard (Previous and Next Note, #337)
+            // or from outside the list is brought into view.
+            .onChange(of: model.selection) { _, id in
+                if let id { proxy.scrollTo(id) }
             }
         }
         .overlay {

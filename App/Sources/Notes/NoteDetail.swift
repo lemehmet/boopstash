@@ -140,6 +140,7 @@ extension NoteDetail {
             store.presentFileURL(forAttachment: id)
         }, imageText: { await model.imageText(of: $0) },
            storeImage: { [id = note.id] data, type in model.addImage(data, type: type, to: id) }, onFocusChange: { model.editorFocusMayHaveChanged() },
+           takesKeyboard: { [id = note.id] in model.editorTakesKeyboard(opening: id) },
            onLanguage: { language = $0 }) { text in
             model.updateBody(note.id, to: text)
             if previewShown { liveText = text }
