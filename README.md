@@ -87,15 +87,15 @@ all three:
 | ⌃⌘V | **Clean Up Pasted Text**. |
 | ⌥⇧⌘V | **Paste as Markdown**. |
 | ⌥⌘[ and ⌥⌘] | **Fold** and **Unfold** the block at the caret, in VS Code and Emacs; ⌘- and ⌘= in JetBrains. |
-| ⇧⌥⌘[ and ⇧⌥⌘] | **Fold All** and **Unfold All**, in VS Code and Emacs; in JetBrains they are in Edit ▸ Folding. |
+| ⇧⌥⌘[ and ⇧⌥⌘] | **Fold All** and **Unfold All**, in VS Code and Emacs; ⇧⌘- and ⇧⌘= in JetBrains. |
 
 Any editor key can be changed or taken away in `keybindings.json`
 (**Settings ▸ Keyboard ▸ Show keybindings.json**), which is in VS Code's
 format: `{"key": "ctrl+cmd+v", "command": "-cleanUpPastedText"}` takes ⌃⌘V
 away from the cleanup. A key pressed with Shift is named by the character
-Shift makes of it, so ⇧⌥⌘[ is `shift+alt+cmd+{`. While VoiceOver is on it
-keeps ⌃⌥ with a letter for itself; the table commands are then in
-Edit ▸ Table.
+Shift makes of it, so ⇧⌥⌘[ is `shift+alt+cmd+{` and ⇧⌘- is `shift+cmd+_`.
+While VoiceOver is on it keeps ⌃⌥ with a letter for itself; the table
+commands are then in Edit ▸ Table.
 
 ## Command line
 

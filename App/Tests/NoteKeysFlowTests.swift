@@ -11,6 +11,7 @@ import Testing
 enum SystemKey {
     static let c: CGKeyCode = 8, r: CGKeyCode = 15, l: CGKeyCode = 37, t: CGKeyCode = 17, v: CGKeyCode = 9
     static let leftBracket: CGKeyCode = 33, rightBracket: CGKeyCode = 30
+    static let minus: CGKeyCode = 27, equal: CGKeyCode = 24
     static let upArrow: CGKeyCode = 126, downArrow: CGKeyCode = 125
 
     static func event(_ code: CGKeyCode, _ flags: CGEventFlags) -> NSEvent? {
@@ -30,8 +31,9 @@ enum SystemKey {
 }
 
 /// The keys of #337 pressed in a real editor: table selection, Clean Up
-/// Pasted Text, and Fold All and Unfold All. Which chord is which command is
-/// tested in Core; here the events are the system's.
+/// Pasted Text, and Fold All and Unfold All, with JetBrains' own Fold All
+/// keys (#341). Which chord is which command is tested in Core; here the
+/// events are the system's.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)), .enabled("the key codes are the U.S. layout's") { await SystemKey.isUSLayout })
 struct EditorKeysTests {
@@ -111,6 +113,29 @@ struct EditorKeysTests {
         #expect(view.performKeyEquivalent(with: try #require(SystemKey.event(SystemKey.leftBracket, [.maskAlternate, .maskCommand]))))
         #expect(view.folding.folded.count == 1)
         #expect(view.performKeyEquivalent(with: try #require(SystemKey.event(SystemKey.rightBracket, [.maskAlternate, .maskCommand]))))
+        #expect(view.folding.folded.isEmpty)
+    }
+
+    /// JetBrains' own Fold All and Unfold All (#341): ⇧⌘- and ⇧⌘= arrive as
+    /// `_` and `+`, the characters Shift makes of those keys.
+    @Test func shiftCommandMinusAndEqualFoldAndUnfoldEverythingInJetBrains() async throws {
+        let json = "{\n  \"a\": [\n    1,\n    2\n  ],\n  \"b\": {\n    \"c\": 3\n  }\n}"
+        let (window, view) = host(json, syntax: .language(.json), preset: .jetBrains)
+        defer { window.close() }
+        #expect(try await eventually { view.folding.regions.count >= 3 })
+        let foldAll = try #require(SystemKey.event(SystemKey.minus, [.maskShift, .maskCommand]))
+        let unfoldAll = try #require(SystemKey.event(SystemKey.equal, [.maskShift, .maskCommand]))
+        #expect(KeyChord(event: foldAll) == KeyChord("_", [.command, .shift]))
+        #expect(KeyChord(event: unfoldAll) == KeyChord("+", [.command, .shift]))
+        #expect(view.performKeyEquivalent(with: foldAll))
+        #expect(view.folding.folded == Set(view.folding.regions.map(\.startLine)), "every block is folded")
+        #expect(view.performKeyEquivalent(with: unfoldAll))
+        #expect(view.folding.folded.isEmpty)
+        // Without Shift: the block at the caret only.
+        view.setSelectedRange(NSRange(location: (view.string as NSString).range(of: "1,").location, length: 0))
+        #expect(view.performKeyEquivalent(with: try #require(SystemKey.event(SystemKey.minus, .maskCommand))))
+        #expect(view.folding.folded.count == 1)
+        #expect(view.performKeyEquivalent(with: try #require(SystemKey.event(SystemKey.equal, .maskCommand))))
         #expect(view.folding.folded.isEmpty)
     }
 

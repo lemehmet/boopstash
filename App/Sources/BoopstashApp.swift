@@ -130,7 +130,8 @@ struct BoopstashApp: App {
                 Divider()
                 // Folding (#155); shortcuts from the key-binding preset
                 // (⌥⌘[ and ⌥⌘] in VS Code and Emacs, with ⇧ for Fold All
-                // and Unfold All; ⌘- and ⌘= in JetBrains).
+                // and Unfold All; ⌘- and ⌘= in JetBrains, with ⇧ for Fold
+                // All and Unfold All).
                 Menu("Folding") {
                     Button("Fold") { NSApp.sendAction(#selector(BoopTextView.fold(_:)), to: nil, from: nil) }
                     Button("Unfold") { NSApp.sendAction(#selector(BoopTextView.unfold(_:)), to: nil, from: nil) }
