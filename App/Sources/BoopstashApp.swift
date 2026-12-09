@@ -209,17 +209,10 @@ struct MainWindowCommands: Commands {
     }
 
     private func showMainWindow() {
-        let windows = NSApp.orderedWindows
-        let candidates = windows.map {
-            MainWindowReopen.Candidate(isMain: MainWindowRegistry.contains($0), isVisible: $0.isVisible,
-                                       isMiniaturized: $0.isMiniaturized)
-        }
-        switch MainWindowReopen.action(for: candidates) {
-        case .front(let index):
-            let window = windows[index]
+        if let window = MainWindowRegistry.front(among: NSApp.orderedWindows) {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
-        case .open:
+        } else {
             openWindow(id: MainWindowReopen.sceneID)
         }
     }
@@ -233,6 +226,26 @@ enum MainWindowRegistry {
 
     static func add(_ window: NSWindow) { windows.add(window) }
     static func contains(_ window: NSWindow) -> Bool { windows.contains(window) }
+
+    /// The main window in front, of `windows` in front-to-back order: one on
+    /// screen before one in the Dock, nil when none is left
+    /// (`MainWindowReopen`).
+    static func front(among windows: [NSWindow]) -> NSWindow? {
+        let candidates = windows.map {
+            MainWindowReopen.Candidate(isMain: contains($0), isVisible: $0.isVisible, isMiniaturized: $0.isMiniaturized)
+        }
+        if case .front(let index) = MainWindowReopen.action(for: candidates) { return windows[index] }
+        return nil
+    }
+
+    /// Whether `window` is the one to show what was asked of the model all
+    /// main windows share (a sheet, a question): the main window in front.
+    /// True too when that cannot be told (the view is in no window yet, or
+    /// in one that is not a main window), so a request is always shown.
+    static func shows(_ window: NSWindow?, among windows: [NSWindow]) -> Bool {
+        guard let window, contains(window), let front = front(among: windows) else { return true }
+        return front === window
+    }
 }
 
 /// Sits behind the main scene's content and reports the window it lands in.
@@ -339,6 +352,11 @@ struct MainWindow: View {
     @State private var host = HostWindowReader.Host()
     /// ⌘⌫ with the list in focus deletes the selection (#336).
     @State private var deleteKey = NoteListDeleteKey()
+    /// Whether this window shows the model's labels sheet and its delete
+    /// question. Every main window is on the one model, so each of the two
+    /// is shown by one window: the one in front when it was asked for.
+    @State private var showsLabelsSheet = false
+    @State private var asksDelete = false
     let keymap: Keymap
     let appearance: EditorAppearance
 
@@ -357,16 +375,24 @@ struct MainWindow: View {
             }
         }
         // Several notes at once (#336): their labels sheet, and the question
-        // before more than one note is deleted.
-        .sheet(item: $model.labelsSheet) { request in
+        // before more than one note is deleted. Both are asked of the model,
+        // which every main window shares; only one window shows each.
+        .sheet(item: Binding(get: { showsLabelsSheet ? model.labelsSheet : nil }, set: { model.labelsSheet = $0 })) { request in
             SeveralNotesLabelsSheet(model: model, request: request)
         }
         .confirmationDialog(model.deleteQuestion.map { "Delete \($0.count) notes?" } ?? "",
-                            isPresented: Binding(get: { model.deleteQuestion != nil }, set: { if !$0 { model.deleteQuestion = nil } })) {
+                            isPresented: Binding(get: { asksDelete && model.deleteQuestion != nil },
+                                                 set: { if !$0 { model.deleteQuestion = nil } })) {
             Button("Delete", role: .destructive) { model.confirmDelete() }
             Button("Cancel", role: .cancel) { model.deleteQuestion = nil }
         } message: {
             Text("This cannot be undone. With iCloud sync on, the notes are deleted on your other devices too.")
+        }
+        .onChange(of: model.labelsSheet, initial: true) { _, request in
+            showsLabelsSheet = request != nil && MainWindowRegistry.shows(host.window, among: NSApp.orderedWindows)
+        }
+        .onChange(of: model.deleteQuestion, initial: true) { _, ids in
+            asksDelete = ids != nil && MainWindowRegistry.shows(host.window, among: NSApp.orderedWindows)
         }
         .onChange(of: model.selection) { old, _ in
             guard let old else { return }
