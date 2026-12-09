@@ -72,7 +72,7 @@ struct EditorView: NSViewRepresentable {
             view.setSelectedRange(NSRange(location: 0, length: 0))
             view.undoManager?.removeAllActions()
             view.scrollToBeginningOfDocument(nil)
-            if takesKeyboard() { DispatchQueue.main.async { view.window?.makeFirstResponder(view) } }
+            view.noteLoaded(takingKeyboard: takesKeyboard())
         } else {
             view.syntax.setChoice(syntax)
             if context.coordinator.revision != revision {

@@ -53,6 +53,12 @@ breaking changes may land in a minor release.
   key pressed with Shift arrives as the character Shift makes of it. They
   are now bound as `_` and `+`, which is also how `keybindings.json` names
   them (`shift+cmd+_`, `shift+cmd++`) (#341).
+- **Mac: the editor has the keyboard every time a note opens.** Now and
+  then a note opened and nothing had the keyboard until a click in the
+  text: after Next Note or Previous Note from the editor, a click in the
+  list, or a new note. The editor asked for the keyboard a moment after
+  its note loaded, which was sometimes before it was in the window. It
+  now takes the keyboard as it comes into the window (#345).
 
 ## v0.5.3 — 2026-12-04
 

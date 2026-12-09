@@ -297,7 +297,9 @@ struct NoteKeysFlowTests {
         #expect(window.makeFirstResponder(third))
         model.open(.next)
         #expect(model.selection == listed[3].id)
-        #expect(try await eventually { window.firstResponder === editor(showing: listed[3], in: window) })
+        #expect(try await eventually { editor(showing: listed[3], in: window) != nil })
+        // No wait: an editor takes the keyboard as it comes into the window.
+        #expect(window.firstResponder === editor(showing: listed[3], in: window))
     }
 
     @Test func fromTheListTheKeyboardStaysInTheList() async throws {
@@ -309,13 +311,15 @@ struct NoteKeysFlowTests {
         #expect(window.makeFirstResponder(table))
         model.open(.next)
         #expect(try await eventually { editor(showing: listed[3], in: window) != nil })
-        // An editor takes the keyboard on a later turn of the queue.
+        // An editor would have taken the keyboard on coming into the
+        // window; the wait is for anything that takes it later.
         try await Task.sleep(for: .milliseconds(300))
         #expect(window.firstResponder === table, "the list still has the keyboard")
         #expect(!model.editorTakesKeyboard(opening: listed[3].id), "asking again gets the same answer")
         // A note opened any other way gives its editor the keyboard, as before.
         model.selection = listed[0].id
-        #expect(try await eventually { window.firstResponder === editor(showing: listed[0], in: window) })
+        #expect(try await eventually { editor(showing: listed[0], in: window) != nil })
+        #expect(window.firstResponder === editor(showing: listed[0], in: window))
     }
 
     /// Every window shows the open note, and each one's editor asks whether
@@ -341,6 +345,62 @@ struct NoteKeysFlowTests {
         #expect(window.makeFirstResponder(fourth))
         model.refreshEditorFocus()
         #expect(model.editorTakesKeyboard(opening: listed[3].id))
+    }
+
+    /// An editor as SwiftUI makes it for a note, loaded while in no window,
+    /// and a window whose keyboard is in a field.
+    private func loadedEditor(takesKeyboard: Bool) throws -> (host: NSView, editor: BoopTextView, window: NSWindow, field: NSTextField) {
+        let host = NSHostingView(rootView: EditorView(noteID: UUID(), initialText: "made late", keymap: Keymap(preset: .vsCode),
+                                                      takesKeyboard: { takesKeyboard }) { _ in })
+        host.frame = NSRect(x: 0, y: 40, width: 400, height: 260)
+        host.layoutSubtreeIfNeeded()
+        let editor = try #require(find(BoopTextView.self, in: host) { $0.string == "made late" }, "the note loads before the editor is in a window")
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 400, height: 24))
+        window.contentView?.addSubview(field)
+        #expect(window.makeFirstResponder(field))
+        return (host, editor, window, field)
+    }
+
+    /// The race of #345: SwiftUI loads a note's editor and puts it in the
+    /// window later, sometimes many turns of the main queue later. The
+    /// editor takes the keyboard when it gets there, however late that is.
+    @Test func anEditorPutInItsWindowLateStillTakesTheKeyboard() async throws {
+        let (host, editor, window, _) = try loadedEditor(takesKeyboard: true)
+        defer { window.close() }
+        // Later than any turn of the queue the editor could be waiting for.
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(window.firstResponder !== editor)
+        window.contentView?.addSubview(host)
+        #expect(window.firstResponder === editor, "at once: nothing is left to wait for")
+    }
+
+    @Test func anEditorPutInItsWindowLateLeavesTheKeyboardForANoteOpenedQuietly() async throws {
+        let (host, editor, window, field) = try loadedEditor(takesKeyboard: false)
+        defer { window.close() }
+        window.contentView?.addSubview(host)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(window.firstResponder !== editor)
+        #expect(window.firstResponder === field.currentEditor(), "the field still has the keyboard")
+    }
+
+    /// Next Note pressed again as soon as the next note's editor is in the
+    /// window: the keyboard was in the editor all along, so it is in the
+    /// last note's editor, and no note opened quietly on the way.
+    @Test func nextNotePressedAgainAtOnceStillEndsInTheEditor() async throws {
+        try await settle()
+        let window = mainWindow()
+        defer { window.close() }
+        let third = try await open(listed[2], in: window)
+        #expect(window.makeFirstResponder(third))
+        model.open(.next)
+        #expect(try await eventually { editor(showing: listed[3], in: window) != nil })
+        #expect(window.firstResponder === editor(showing: listed[3], in: window), "it had the keyboard on coming into the window")
+        model.open(.next)
+        #expect(model.editorTakesKeyboard(opening: listed[4].id), "opened from the editor")
+        #expect(try await eventually { editor(showing: listed[4], in: window) != nil })
+        #expect(window.firstResponder === editor(showing: listed[4], in: window))
     }
 
     @Test func aNoteOpenedBelowTheListsEdgeIsBroughtIntoView() async throws {
