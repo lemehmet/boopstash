@@ -42,51 +42,76 @@ extension KeyboardShortcut {
 /// the key is `Keymap.menuKey(for:)`, so it follows the preset, the Linux
 /// habits and `keybindings.json`, and a command without a chord shows none.
 struct EditorCommandButton: View {
-    let title: String
     let command: EditorCommand
-    let action: Selector
     let keymap: Keymap
 
-    init(_ title: String, _ command: EditorCommand, _ action: Selector, keymap: Keymap) {
-        self.title = title
+    init(_ command: EditorCommand, keymap: Keymap) {
         self.command = command
-        self.action = action
         self.keymap = keymap
     }
 
     var body: some View {
-        let key = keymap.menuKey(for: command)
-        Button(title) { EditorMenu.send(action, shownKey: key) }
-            .keyboardShortcut(key.flatMap(KeyboardShortcut.init(menuKey:)))
+        if let item = EditorMenu.item(for: command) {
+            let key = keymap.menuKey(for: command)
+            Button(item.title) { EditorMenu.send(item.action, shownKey: key) }
+                .keyboardShortcut(key.flatMap(KeyboardShortcut.init(menuKey:)))
+        }
     }
-
-    /// The Edit menu's items for editor commands, by title, in the menu's
-    /// order. The tests find the real menu's items by these.
-    static let titles: [(title: String, command: EditorCommand)] = [
-        ("Format Document", .formatDocument), ("Format JSON, Sorting Keys", .formatJSONSortingKeys),
-        (BuiltInCommand.cleanUpPastedText.name, .cleanUpPastedText),
-        ("Select Cell", .selectTableCell), ("Select Row", .selectTableRow), ("Select Column", .selectTableColumn),
-        ("Select Table", .selectTable),
-        ("Fold", .fold), ("Unfold", .unfold), ("Fold All", .foldAll), ("Unfold All", .unfoldAll),
-    ]
 }
 
-/// What an editor command's menu item does when chosen.
+/// The Edit menu's items for editor commands, and what one does when
+/// chosen.
 ///
-/// The key beside the item is there to be read. With the keyboard in the
-/// editor a press never gets as far as the menu: the editor is offered it
-/// first and runs the command itself, once, as it did before the menu
-/// showed anything. So a press that does reach the menu found no editor to
-/// take it, and the menu must not make it do something new: it hands the
-/// press on to whatever has the keyboard, as a key press, which is where it
-/// went before. The one place that happens is the find widget's fields,
-/// where the items are enabled (the widget is part of using the editor) but
-/// the keyboard is the field's. Elsewhere the items are disabled, and a
-/// disabled item takes no key.
+/// The key beside an item is there to be read. With the keyboard in the
+/// editor a press never gets as far as the menu: the editor takes it and
+/// runs the command itself, once, as it did before the menu showed
+/// anything. Without the editor the items are disabled, and a disabled item
+/// takes no key. That leaves the find widget's fields, where the items are
+/// enabled (the widget is part of using the editor) while the keyboard is
+/// the field's. There a shown key is the field's key press, as it was
+/// before, twice over: the find keys' monitor hands it to the field before
+/// the menus are asked (`FindKeys`), and an item reached by its key all the
+/// same runs nothing and hands the press on (`send`).
 @MainActor
 enum EditorMenu {
+    /// The item of a command the Edit menu shows with the keymap's key:
+    /// its title and the action it sends. Nil for every other command.
+    static func item(for command: EditorCommand) -> (title: String, action: Selector)? {
+        switch command {
+        case .formatDocument: ("Format Document", #selector(BoopTextView.formatDocument(_:)))
+        case .formatJSONSortingKeys: ("Format JSON, Sorting Keys", #selector(BoopTextView.formatJSONSortingKeys(_:)))
+        case .cleanUpPastedText: (BuiltInCommand.cleanUpPastedText.name, #selector(BoopTextView.cleanUpPastedText(_:)))
+        case .selectTableCell: ("Select Cell", #selector(BoopTextView.selectTableCell(_:)))
+        case .selectTableRow: ("Select Row", #selector(BoopTextView.selectTableRow(_:)))
+        case .selectTableColumn: ("Select Column", #selector(BoopTextView.selectTableColumn(_:)))
+        case .selectTable: ("Select Table", #selector(BoopTextView.selectTable(_:)))
+        case .fold: ("Fold", #selector(BoopTextView.fold(_:)))
+        case .unfold: ("Unfold", #selector(BoopTextView.unfold(_:)))
+        case .foldAll: ("Fold All", #selector(BoopTextView.foldAll(_:)))
+        case .unfoldAll: ("Unfold All", #selector(BoopTextView.unfoldAll(_:)))
+        default: nil
+        }
+    }
+
+    /// Whether `chord`, pressed, is the key the menu shows beside an item:
+    /// it runs `command` in `keymap`, the command has an item, and of the
+    /// command's chords this is the one shown.
+    static func shows(_ chord: KeyChord, for command: EditorCommand, in keymap: Keymap) -> Bool {
+        guard item(for: command) != nil, let shown = keymap.menuKey(for: command) else { return false }
+        return chord.menuKey == shown
+    }
+
     /// A press being handed on; one that comes back to the menu stops here.
     private static var handingOn = false
+
+    /// Gives a key press to whatever has the keyboard, as the key press it
+    /// would have been had no menu item carried the key.
+    static func handOn(_ event: NSEvent, to responder: NSResponder?) {
+        guard !handingOn else { return }
+        handingOn = true
+        defer { handingOn = false }
+        responder?.keyDown(with: event)
+    }
 
     static func send(_ action: Selector, shownKey: KeyChord?,
                      event: NSEvent? = NSApp.currentEvent,
@@ -103,9 +128,6 @@ enum EditorMenu {
             perform(action)
             return
         }
-        guard !handingOn else { return }
-        handingOn = true
-        defer { handingOn = false }
-        responder?.keyDown(with: event)
+        handOn(event, to: responder)
     }
 }

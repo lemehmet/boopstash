@@ -106,21 +106,21 @@ struct BoopstashApp: App {
                 // Code, ⌥⌘L in JetBrains), the Linux habits' or
                 // keybindings.json's, and no key when there is none. The
                 // menu has no table of keys of its own.
-                EditorCommandButton("Format Document", .formatDocument, #selector(BoopTextView.formatDocument(_:)), keymap: keymap)
+                EditorCommandButton(.formatDocument, keymap: keymap)
                     .disabled(!(delegate.model?.canFormatDocument ?? false))
-                EditorCommandButton("Format JSON, Sorting Keys", .formatJSONSortingKeys, #selector(BoopTextView.formatJSONSortingKeys(_:)), keymap: keymap)
+                EditorCommandButton(.formatJSONSortingKeys, keymap: keymap)
                     .disabled(!(delegate.model?.canSortJSONKeys ?? false))
                 // Tables to Markdown and terminal leftovers removed (#244);
                 // also in the script picker.
-                EditorCommandButton(BuiltInCommand.cleanUpPastedText.name, .cleanUpPastedText, #selector(BoopTextView.cleanUpPastedText(_:)), keymap: keymap)
+                EditorCommandButton(.cleanUpPastedText, keymap: keymap)
                     .disabled(!(delegate.model?.editorHasFocus ?? false))
                 // Cells, rows and columns of a table in the note's source,
                 // selected a range a cell and copied as cells (ADR 0003).
                 Menu("Table") {
-                    EditorCommandButton("Select Cell", .selectTableCell, #selector(BoopTextView.selectTableCell(_:)), keymap: keymap)
-                    EditorCommandButton("Select Row", .selectTableRow, #selector(BoopTextView.selectTableRow(_:)), keymap: keymap)
-                    EditorCommandButton("Select Column", .selectTableColumn, #selector(BoopTextView.selectTableColumn(_:)), keymap: keymap)
-                    EditorCommandButton("Select Table", .selectTable, #selector(BoopTextView.selectTable(_:)), keymap: keymap)
+                    EditorCommandButton(.selectTableCell, keymap: keymap)
+                    EditorCommandButton(.selectTableRow, keymap: keymap)
+                    EditorCommandButton(.selectTableColumn, keymap: keymap)
+                    EditorCommandButton(.selectTable, keymap: keymap)
                     Divider()
                     Toggle("Drag Selects Cells", isOn: $dragSelectsCells)
                 }
@@ -128,10 +128,10 @@ struct BoopstashApp: App {
                 Divider()
                 // Folding (#155).
                 Menu("Folding") {
-                    EditorCommandButton("Fold", .fold, #selector(BoopTextView.fold(_:)), keymap: keymap)
-                    EditorCommandButton("Unfold", .unfold, #selector(BoopTextView.unfold(_:)), keymap: keymap)
-                    EditorCommandButton("Fold All", .foldAll, #selector(BoopTextView.foldAll(_:)), keymap: keymap)
-                    EditorCommandButton("Unfold All", .unfoldAll, #selector(BoopTextView.unfoldAll(_:)), keymap: keymap)
+                    EditorCommandButton(.fold, keymap: keymap)
+                    EditorCommandButton(.unfold, keymap: keymap)
+                    EditorCommandButton(.foldAll, keymap: keymap)
+                    EditorCommandButton(.unfoldAll, keymap: keymap)
                 }
                 .disabled(!(delegate.model?.editorHasFocus ?? false))
             }

@@ -37,6 +37,11 @@ enum EditorMenuProbe {
         return (String(shortcut.key.character), flags)
     }
 
+    /// The Edit menu's items for editor commands, by title.
+    static var titles: [(title: String, command: EditorCommand)] {
+        EditorCommand.allCases.compactMap { command in EditorMenu.item(for: command).map { ($0.title, command) } }
+    }
+
     static func item(_ title: String, in menu: NSMenu) -> NSMenuItem? {
         for item in menu.items {
             if item.title == title { return item }
@@ -146,7 +151,7 @@ struct EditorMenuTests {
     /// The titles of the items whose key is not `keymap`'s.
     func itemsNotShowing(_ keymap: Keymap) -> [String] {
         EditorMenuProbe.bringUpToDate(edit)
-        return EditorCommandButton.titles.filter { title, command in
+        return EditorMenuProbe.titles.filter { title, command in
             guard let item = EditorMenuProbe.item(title, in: edit) else { return true }
             let expected = EditorMenuProbe.appKitKey(keymap.menuKey(for: command))
             // Without a key an item's modifiers say nothing.
@@ -184,10 +189,13 @@ struct EditorMenuTests {
     }
 
     @Test func everyEditorCommandHasItsItem() {
-        for (title, _) in EditorCommandButton.titles {
+        for (title, _) in EditorMenuProbe.titles {
             #expect(EditorMenuProbe.item(title, in: edit) != nil, "\(title)")
         }
-        #expect(EditorCommandButton.titles.count == 11)
+        #expect(Set(EditorMenuProbe.titles.map(\.command)) == [
+            .formatDocument, .formatJSONSortingKeys, .cleanUpPastedText, .selectTableCell, .selectTableRow, .selectTableColumn,
+            .selectTable, .fold, .unfold, .foldAll, .unfoldAll,
+        ])
     }
 
     @Test func theItemsShowTheKeysOfTheKeymapInForce() async throws {
@@ -235,7 +243,7 @@ struct EditorMenuTests {
             let shown = try await eventually { itemsNotShowing(keymap).isEmpty }
             #expect(shown)
             var pressed = 0
-            for (title, command) in EditorCommandButton.titles {
+            for (title, command) in EditorMenuProbe.titles {
                 guard let key = keymap.menuKey(for: command), let event = EditorMenuProbe.event(pressing: key) else { continue }
                 let item = try #require(EditorMenuProbe.item(title, in: edit))
                 #expect(!item.isEnabled, "\(title): the host has no editor")
@@ -252,7 +260,8 @@ struct EditorMenuTests {
                 #expect(twin.count == 1)
                 pressed += 1
             }
-            #expect(pressed == 10, "every item with a key was pressed")
+            // The presets' own ten keys, when keybindings.json leaves them.
+            if KeybindingsFile.load().overrides.isEmpty { #expect(pressed == 10, "every item with a key was pressed") }
         }
     }
 
@@ -291,7 +300,7 @@ struct EditorMenuPressTests {
         defer { host.close() }
         host.view.keymap = Keymap(preset: preset)
         var pressed = 0
-        for (title, command) in EditorCommandButton.titles {
+        for (title, command) in EditorMenuProbe.titles {
             guard let key = host.view.keymap.menuKey(for: command) else { continue }
             let event = try #require(EditorMenuProbe.event(pressing: key), "\(title)")
             let chord = try #require(KeyChord(event: event))
@@ -413,8 +422,69 @@ struct EditorMenuPressTests {
         #expect(field.presses.count == 2)
     }
 
-    /// The one place the items are enabled without the editor holding the
-    /// keyboard: the find widget's query field. The press is the field's.
+    /// A key event in `window`, with the characters the layout gives it.
+    func press(_ key: KeyChord, in window: NSWindow) throws -> NSEvent {
+        let made = try #require(EditorMenuProbe.event(pressing: key))
+        return try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: made.modifierFlags, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: made.characters ?? "",
+            charactersIgnoringModifiers: made.charactersIgnoringModifiers ?? "", isARepeat: false, keyCode: made.keyCode))
+    }
+
+    /// In a field of the find widget a shown key is taken before the menus
+    /// are asked, by the monitor that takes the find keys, and given to the
+    /// field: ⇧⌥F types its character into the query and formats nothing.
+    @Test func inTheFindWidgetsFieldAShownKeyIsTheFieldsBeforeTheMenusAreAsked() async throws {
+        let source = #"{"a":[1,2],"bc":3}"#
+        let host = Host(source)
+        defer { host.close() }
+        host.view.load(source, syntax: .language(.json))
+        host.view.keymap = Keymap(preset: .vsCode)
+        host.view.setSelectedRange(NSRange(location: 0, length: 0))
+        host.view.find.show(replace: false)
+        let panel = try #require(host.view.find.panel)
+        #expect(panel.hasFocus)
+        #expect(!panel.queryField.stringValue.contains("Ï"))
+        let format = try #require(host.view.keymap.menuKey(for: .formatDocument))
+        #expect(FindKeys.handles(try press(format, in: host.window)), "taken: the menus do not see it")
+        #expect(panel.queryField.stringValue.contains("Ï"), "the field typed what ⇧⌥F types")
+        // ⌃⌘V types nothing, and is the field's all the same.
+        let typed = panel.queryField.stringValue
+        #expect(FindKeys.handles(try press(cleanup, in: host.window)))
+        #expect(panel.queryField.stringValue == typed)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(host.view.string == source, "nothing ran in the note")
+        #expect(host.view.undoManager?.canUndo != true)
+    }
+
+    /// With the keyboard in the editor the monitor leaves the same keys
+    /// alone: they are the editor's, by its own key handling.
+    @Test func inTheEditorTheMonitorLeavesAShownKeyAlone() throws {
+        let host = Host("text")
+        defer { host.close() }
+        host.view.keymap = Keymap(preset: .vsCode)
+        #expect(host.window.firstResponder === host.view)
+        for (_, command) in EditorMenuProbe.titles {
+            guard let key = host.view.keymap.menuKey(for: command) else { continue }
+            #expect(!FindKeys.handles(try press(key, in: host.window)), "\(command)")
+        }
+        #expect(host.view.string == "text")
+    }
+
+    /// A chord that runs a command but is not the one its item shows is
+    /// no menu key, and one whose command has no item is not ours at all.
+    @Test func onlyTheKeyAnItemShowsIsHandedToTheField() {
+        let keymap = Keymap(preset: .vsCode, overrides: [.init(key: "ctrl+cmd+t", command: "selectTable")])
+        #expect(EditorMenu.shows(KeyChord("t", [.control, .command]), for: .selectTable, in: keymap))
+        #expect(!EditorMenu.shows(KeyChord("t", [.control, .option]), for: .selectTable, in: keymap), "it runs the command, but is not shown")
+        #expect(EditorMenu.shows(KeyChord("{", [.shift, .option, .command]), for: .foldAll, in: keymap), "as pressed: `{`")
+        #expect(!EditorMenu.shows(KeyChord("v", [.shift, .option, .command]), for: .pasteAsMarkdown, in: keymap), "Paste as Markdown is as it was")
+        #expect(!EditorMenu.shows(KeyChord("k", [.shift, .command]), for: .deleteLine, in: keymap))
+        #expect(!EditorMenu.shows(KeyChord("f", [.shift, .option]), for: .formatJSONSortingKeys, in: keymap))
+    }
+
+    /// The same field, were the menu's item reached by its key after all:
+    /// it runs nothing.
     @Test func inTheFindWidgetsFieldThePressRunsNothing() async throws {
         let source = "  ┌───┬───┐  \n  │ a │ b │\n  └───┴───┘\n"
         let host = Host(source)

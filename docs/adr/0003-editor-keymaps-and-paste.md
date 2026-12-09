@@ -166,18 +166,34 @@ be a rich-text or full markdown editor.
     only thing that did. Both stay bound in the editor as before. A chord
     with Control alone (Emacs's ⌃K, if bound to one of these commands) is
     shown; no preset binds a menu command that way.
-  - **The key stays the editor's.** A menu key is a real key equivalent,
-    and AppKit asks the key window's views about a key before the menus
-    (and sends a key without ⌘ or ⌃ to the first responder first). The
-    editor with the keyboard therefore takes the press as it did before
-    and runs the command once; the menu is not asked. Without the editor
-    the items are disabled, and a disabled item takes no key, so the press
-    goes where it went. The one place an item is enabled while something
-    else has the keyboard is the find widget's fields; there the item,
-    reached by its key, runs nothing and hands the press to the field as
-    a key press (`EditorMenu.send`). Were the menu ever asked ahead of the
-    editor, the press would be the menu's alone and the command would
-    still run once.
+  - **The key stays the editor's.** A menu key is a real key equivalent;
+    nothing else puts a key in a menu's key column. A key press is taken
+    by one handler, the editor or a menu item, never both, so the command
+    cannot run twice; what has to be shown is that the menu's key changes
+    nothing else.
+    - *With the keyboard in the editor,* the editor takes the press as it
+      did before and runs the command once: AppKit asks the key window's
+      views about a key before the menus, and sends a key without ⌘ or ⌃
+      to the first responder first. Were the menu ever asked ahead of the
+      editor, the press would be the menu's alone and the command would
+      still run once.
+    - *Without the editor* (the list, the filter, a title, a sheet) the
+      items are disabled, as they were, and a disabled item takes no key:
+      the press goes where it went.
+    - *In the find widget's fields* the items are enabled, since the
+      widget is part of using the editor, while the keyboard is the
+      field's. There the monitor that takes the find keys ahead of the
+      window also takes a key the menu shows, and gives it to the field
+      as a key press, so ⇧⌥F still types its character into the query.
+      Behind that, an item reached by its key while something other than
+      an editor has the keyboard runs nothing and hands the press on
+      (`EditorMenu.send`). One thing is lost there: a chord that
+      `keybindings.json` gives one of these commands and that is also
+      another menu item's key (⌃⌘L, say) no longer reaches that other
+      item from a find field.
+    The app's tests run without a key window, so they check each of these
+    pieces against the app's real Edit menu and a real editor, not a key
+    press travelling through AppKit from end to end.
 
 ## Engine spike criteria (milestone 1)
 
