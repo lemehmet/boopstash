@@ -375,8 +375,8 @@ public enum PastedTextCleanup {
     /// stay as well when either end of the block reads as something other
     /// than prose over a list (#339): the line above is a diff's or reads
     /// as code (`introducesList`), the items at the list's depth do not
-    /// share one marker, or the line that ends the block is a diff's
-    /// changed line (`listBlock`). In a unified diff the one space in
+    /// share one marker (`listBlock`), or the line that ends the block
+    /// reads as a diff's (`isDiffRecord`). In a unified diff the one space in
     /// front of a context line is the marker column, not an indent.
     ///
     /// What this cannot tell from an introduction is left to the reader:
@@ -454,6 +454,26 @@ public enum PastedTextCleanup {
         return line.drop(while: isIndent).drop(while: { ("0"..."9").contains($0) }).first
     }
 
+    /// Whether the unindented `line` under a block reads as a line of a
+    /// unified diff: the record for a file's missing last newline, which
+    /// starts with a backslash, or a changed line, which starts with `-`
+    /// or `+`. Two things start so and are no diff's: a rule (`---`), and
+    /// a list item as one is written at the margin, the marker, one
+    /// space, then its text (`- two`). A marker alone is a changed blank
+    /// line, more than one space behind it is the indent of the line that
+    /// changed (`+  value: 1`), and a marker behind it is that line's own
+    /// (`- - old`).
+    static func isDiffRecord(_ line: String) -> Bool {
+        guard let first = line.first else { return false }
+        if first == "\\" { return true }
+        guard first == "-" || first == "+" else { return false }
+        let rest = line.dropFirst()
+        if rest.allSatisfy(isIndent) { return true }
+        if matchLength(blockStart, line) != nil { return false }
+        guard rest.first == " ", let text = rest.dropFirst().first, !isIndent(text) else { return true }
+        return matchLength(listMarker, String(rest.dropFirst())) != nil
+    }
+
     /// The lines under the unindented line at `index`, up to the next
     /// unindented one, when they are a list one to three spaces in and
     /// every one of them has that indent, with the indent. `fence` is the
@@ -461,7 +481,7 @@ public enum PastedTextCleanup {
     ///
     /// The items at the list's own depth share one marker, as a list's
     /// do: `- 1` over `+ 2` is an expression's lines. And the line that
-    /// ends the block is not a diff's changed line (`-old`, `+new`), under
+    /// ends the block does not read as a diff's (`isDiffRecord`), under
     /// which the block would be that diff's context lines.
     static func listBlock(under index: Int, in all: [Line], fence: Fence?) -> (lines: Range<Int>, depth: Int)? {
         var fence = fence
@@ -475,10 +495,7 @@ public enum PastedTextCleanup {
             if !isBlank(content) {
                 let own = indent(of: content)
                 if own.isEmpty, !fenced {
-                    // A list item at the margin and a rule start with
-                    // `-` or `+` too, and end a list like any other line.
-                    if let first = content.first, first == "-" || first == "+",
-                       matchLength(listMarker, content) == nil, matchLength(blockStart, content) == nil { return nil }
+                    if isDiffRecord(content) { return nil }
                     break
                 }
                 if depth == nil {

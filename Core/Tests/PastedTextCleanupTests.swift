@@ -903,6 +903,8 @@ import Testing
         ("Two changes:\n  - one\n  - two\n---\nAfter.\n", "Two changes:\n- one\n- two\n---\nAfter.\n"),
         ("Two changes:\n  - one\n\n---\n", "Two changes:\n- one\n\n---\n"),
         ("Two changes:\n  - one\n- two\n", "Two changes:\n- one\n- two\n"),
+        ("Two changes:\n  - one\n+ two\n", "Two changes:\n- one\n+ two\n"),
+        ("Two changes:\n  - one\n- - -\nAfter.\n", "Two changes:\n- one\n- - -\nAfter.\n"),
         ("Two changes (both small):\n  - one\n  - two\n", "Two changes (both small):\n- one\n- two\n"),
         ("Two changes:\n  - one\n    * nested\n    + nested too\n  - two\n", "Two changes:\n- one\n  * nested\n  + nested too\n- two\n"),
         ("Two changes:\n  1. one\n  2. two\n  10. ten\n", "Two changes:\n1. one\n2. two\n10. ten\n"),
@@ -929,6 +931,16 @@ import Testing
         "--- a/notes.md\n+++ b/notes.md\n@@ -1,2 +1,3 @@\n - one\n+- new\n - two\n",
         "The patch:\n - one\n - two\n-old\n+new\n",
         "The patch:\n - one\n\n - two\n+new\n",
+        // The line that ends the block is a diff's all the same: the
+        // record for a file's missing last newline, a changed blank line,
+        // and a changed line that reads as a list item.
+        "The patch:\n - one\n\\ No newline at end of file\n",
+        "The patch:\n - one\n+\n - two\n",
+        "The patch:\n - one\n-\n - two\n",
+        "The patch:\n - one\n- - old\n+ + new\n",
+        "The patch:\n - one\n+ 1. new\n",
+        "The patch:\n - one\n-   - nested\n - two\n",
+        "The patch:\n - name: one\n+  value: 1\n - name: two\n",
     ]
 
     /// Code a few spaces in whose lines start with an operator and a
