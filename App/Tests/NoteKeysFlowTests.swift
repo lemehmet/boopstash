@@ -20,8 +20,10 @@ enum SystemKey {
     }
 
     /// The presets spell their keys for the U.S. layout, which CI's
-    /// machines have; on another layout these codes are other keys.
-    static var isUSLayout: Bool {
+    /// machines have; on another layout these codes are other keys. On the
+    /// main actor: an event's characters are read from the keyboard layout,
+    /// which the system allows on the main thread only.
+    @MainActor static var isUSLayout: Bool {
         event(leftBracket, [])?.charactersIgnoringModifiers == "[" && event(c, [])?.charactersIgnoringModifiers == "c"
             && event(l, [])?.charactersIgnoringModifiers == "l"
     }
@@ -31,7 +33,7 @@ enum SystemKey {
 /// Pasted Text, and Fold All and Unfold All. Which chord is which command is
 /// tested in Core; here the events are the system's.
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)), .enabled(if: SystemKey.isUSLayout, "the key codes are the U.S. layout's"))
+@Suite(.serialized, .timeLimit(.minutes(1)), .enabled("the key codes are the U.S. layout's") { await SystemKey.isUSLayout })
 struct EditorKeysTests {
     static let table = "Counts:\n| name  | count |\n| ----- | ----: |\n| apple |     3 |\n| pear  |    12 |\nafter\n"
 
@@ -285,10 +287,35 @@ struct NoteKeysFlowTests {
         // An editor takes the keyboard on a later turn of the queue.
         try await Task.sleep(for: .milliseconds(300))
         #expect(window.firstResponder === table, "the list still has the keyboard")
-        #expect(model.openingQuietly == nil, "asked for once")
+        #expect(!model.editorTakesKeyboard(opening: listed[3].id), "asking again gets the same answer")
         // A note opened any other way gives its editor the keyboard, as before.
         model.selection = listed[0].id
         #expect(try await eventually { window.firstResponder === editor(showing: listed[0], in: window) })
+    }
+
+    /// Every window shows the open note, and each one's editor asks whether
+    /// to take the keyboard: the answer is the same whichever asks first.
+    @Test func withTwoWindowsTheKeyboardStillStaysInTheList() async throws {
+        try await settle()
+        let other = mainWindow()
+        defer { other.close() }
+        let window = mainWindow()
+        defer { window.close() }
+        _ = try await open(listed[2], in: window)
+        #expect(try await eventually { editor(showing: listed[2], in: other) != nil })
+        let table = try #require(find(NSTableView.self, in: window.contentView))
+        #expect(window.makeFirstResponder(table))
+        model.open(.next)
+        #expect(!model.editorTakesKeyboard(opening: listed[3].id), "the first to ask")
+        #expect(!model.editorTakesKeyboard(opening: listed[3].id), "and the next")
+        #expect(try await eventually { editor(showing: listed[3], in: window) != nil && editor(showing: listed[3], in: other) != nil })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(window.firstResponder === table, "the list still has the keyboard")
+        // Once the keyboard is in an editor, no note is opening quietly.
+        let fourth = try #require(editor(showing: listed[3], in: window))
+        #expect(window.makeFirstResponder(fourth))
+        model.refreshEditorFocus()
+        #expect(model.editorTakesKeyboard(opening: listed[3].id))
     }
 
     @Test func aNoteOpenedBelowTheListsEdgeIsBroughtIntoView() async throws {
@@ -304,6 +331,34 @@ struct NoteKeysFlowTests {
         model.selection = model.notes[0].id
         for _ in 0..<40 { model.open(.next) }
         #expect(model.selection == model.notes[40].id)
+        #expect(try await eventually {
+            let row = table.selectedRow
+            return row >= 0 && table.rows(in: table.visibleRect).contains(row)
+        })
+    }
+
+    /// A new note is open before the list has a row for it: the list
+    /// scrolls to it once the row is there.
+    @Test func aNewNoteIsBroughtIntoViewOnceTheListHasIt() async throws {
+        let start = Date().addingTimeInterval(-3600)
+        for index in 0..<60 {
+            try model.store.save(Note(title: "more \(index)", body: "gamma \(index)", createdAt: start.addingTimeInterval(Double(index))))
+        }
+        #expect(try await eventually { model.notes.count == 65 })
+        let window = mainWindow()
+        defer { window.close() }
+        #expect(try await eventually { (find(NSTableView.self, in: window.contentView)?.numberOfRows ?? 0) >= 65 })
+        let table = try #require(find(NSTableView.self, in: window.contentView))
+        model.selection = model.notes[64].id
+        #expect(try await eventually {
+            let row = table.selectedRow
+            return row >= 0 && table.rows(in: table.visibleRect).contains(row)
+        })
+        #expect(!table.rows(in: table.visibleRect).contains(0), "the list's top is out of view")
+        let new = Note(title: "the new one", body: "delta", createdAt: Date())
+        #expect(model.insert(new))
+        #expect(model.selection == new.id)
+        #expect(try await eventually { model.notes.first?.id == new.id })
         #expect(try await eventually {
             let row = table.selectedRow
             return row >= 0 && table.rows(in: table.visibleRect).contains(row)

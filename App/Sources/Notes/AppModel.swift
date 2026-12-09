@@ -276,6 +276,8 @@ final class AppModel {
         // commands reach the editor through the widget (supplementalTarget).
         let editor = BoopTextView.editor(for: keyResponder())
         editorHasFocus = editor != nil
+        // The keyboard is in an editor: no note is opening quietly any more.
+        if editorHasFocus { openingQuietly = nil }
         editorLanguage = editor?.syntax.currentLanguage
         editorHasSelectedImage = editor?.selectedImage != nil
     }

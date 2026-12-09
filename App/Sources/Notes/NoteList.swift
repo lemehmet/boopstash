@@ -4,6 +4,8 @@ import SwiftUI
 struct NoteList: View {
     @Bindable var model: AppModel
     @State private var dropTargeted = false
+    /// The open note, while the list has no row for it yet to scroll to.
+    @State private var awaitingRow: UUID?
     @Environment(\.openSettings) private var openSettings
     @AppStorage("settingsTab") private var settingsTab = "general"
 
@@ -67,9 +69,17 @@ struct NoteList: View {
                 }
             }
             // A note opened from the keyboard (Previous and Next Note, #337)
-            // or from outside the list is brought into view.
+            // or from outside the list is brought into view. A new note is
+            // open before the list has its row, so that one waits for it.
             .onChange(of: model.selection) { _, id in
-                if let id { proxy.scrollTo(id) }
+                awaitingRow = nil
+                guard let id else { return }
+                if model.shownNoteIDs.contains(id) { proxy.scrollTo(id) } else { awaitingRow = id }
+            }
+            .onChange(of: model.shownNoteIDs) { _, shown in
+                guard let id = awaitingRow, shown.contains(id) else { return }
+                awaitingRow = nil
+                proxy.scrollTo(id)
             }
         }
         .overlay {

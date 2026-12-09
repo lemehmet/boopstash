@@ -58,10 +58,11 @@ extension AppModel {
 
     /// Whether the editor loading note `id` takes the keyboard: always,
     /// except for the note `open(_:)` is opening from outside the editor.
+    /// Every window shows the open note, so each one's editor asks and all
+    /// get the same answer: asking does not use the request up. It ends
+    /// when another note opens or the keyboard goes into an editor.
     func editorTakesKeyboard(opening id: UUID) -> Bool {
-        guard openingQuietly == id else { return true }
-        openingQuietly = nil
-        return false
+        openingQuietly != id
     }
 
     // MARK: Delete
