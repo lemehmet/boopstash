@@ -8,20 +8,30 @@ import Foundation
 /// `LineEditing.mapLines`, so CRLF text stays CRLF.
 public enum PastedTextCleanup {
     /// The passes in the order they run. Escape codes go first, since they
-    /// sit inside table borders and indents; the indent goes before tables,
-    /// so a fence behind a gutter is seen where it stands and a table keeps
-    /// only the indent it has beyond its surroundings; trailing whitespace
-    /// goes last, after anything a pass leaves at a line's end.
+    /// sit inside table borders and indents and count towards no line's
+    /// width. Wrapped lines are joined next, while every line still stands
+    /// in the column the terminal wrote it in, and before the indent: a
+    /// join can take away the only lines without one. The shared indent
+    /// goes before the list's, which is measured from the margin, and
+    /// both before tables, so a fence behind a gutter is seen where it
+    /// stands and a table keeps only the indent it has beyond its
+    /// surroundings; the list's indent goes after the joins, when an
+    /// item's wrapped lines are part of the item; trailing whitespace goes
+    /// last, after anything a pass leaves at a line's end.
     public enum Pass: CaseIterable, Sendable {
         case escapeCodes
+        case wrappedLines
         case commonIndent
+        case listIndent
         case tables
         case trailingWhitespace
 
         public func apply(_ text: String) -> String {
             switch self {
             case .escapeCodes: PastedTextCleanup.removingEscapeCodes(text)
+            case .wrappedLines: PastedTextCleanup.joiningWrappedLines(text)
             case .commonIndent: PastedTextCleanup.removingCommonIndent(text)
+            case .listIndent: PastedTextCleanup.removingListIndent(text)
             case .tables: PastedTextCleanup.convertingTables(text)
             case .trailingWhitespace: PastedTextCleanup.removingTrailingWhitespace(text)
             }
@@ -32,13 +42,36 @@ public enum PastedTextCleanup {
     /// `preceding` is the text in front of `text` when it is a part of
     /// something longer (a selection): a code fence left open there is
     /// still open where `text` starts.
+    ///
+    /// Joining lines changes which line is the widest, which is what the
+    /// joins were decided by, and so does an indent that goes after
+    /// them. So the result is cleaned once more: if that would join
+    /// again, the evidence was not of a terminal's width (two long lines
+    /// of nearly one length, each with a short line under it, look like
+    /// one more wrap), and the text is cleaned without the joins instead.
     public static func clean(_ text: String, after preceding: String = "") -> String {
         // The fence a run on the whole text has open where `text` starts.
         // That run looks for fences after the escape codes have gone, so
         // an opening line behind a colour code counts here too.
-        var fence = openFence(atEndOf: removingEscapeCodes(preceding))
-        return Pass.allCases.reduce(text) { text, pass in
+        let fence = openFence(atEndOf: removingEscapeCodes(preceding))
+        let cleaned = run(Pass.allCases, on: text, in: fence)
+        if run(Pass.allCases, on: cleaned.text, in: cleaned.fence).text == cleaned.text { return cleaned.text }
+        // What comes back must itself be clean, so the text without the
+        // joins gets the same look: it is the answer unless it has joins
+        // of its own that hold.
+        let plain = run(Pass.allCases.filter { $0 != .wrappedLines }, on: text, in: fence)
+        let again = run(Pass.allCases, on: plain.text, in: plain.fence)
+        return run(Pass.allCases, on: again.text, in: again.fence).text == again.text ? again.text : plain.text
+    }
+
+    /// `passes` over `text`, which starts inside `fence`, and that fence
+    /// as it stands in front of the result.
+    static func run(_ passes: [Pass], on text: String, in fence: Fence?) -> (text: String, fence: Fence?) {
+        var fence = fence
+        let result = passes.reduce(text) { text, pass in
             switch pass {
+            case .wrappedLines:
+                return joiningWrappedLines(text, in: fence)
             case .commonIndent:
                 // The indent about to go moves this text's lines to the
                 // left and the fence's opening line, in `preceding`, not
@@ -46,12 +79,15 @@ public enum PastedTextCleanup {
                 // in than a closing line may be still is.
                 fence?.column -= commonIndent(of: lines(text)).utf16.count
                 return pass.apply(text)
+            case .listIndent:
+                return removingListIndent(text, in: fence)
             case .tables:
                 return convertingTables(text, in: fence)
             case .escapeCodes, .trailingWhitespace:
                 return pass.apply(text)
             }
         }
+        return (result, fence)
     }
 
     /// What a run on a note puts in place of each non-empty selected range,
@@ -157,6 +193,249 @@ public enum PastedTextCleanup {
             if shared?.isEmpty == true { break }
         }
         return shared ?? ""
+    }
+
+    // MARK: - Wrapped lines
+
+    /// The narrowest text whose widest line is taken for a terminal's
+    /// width. Under it, lines of about one length are verse, an address
+    /// or a list of short things far more often than a wrap.
+    static let minimumWrapWidth = 40
+    /// How far short of the widest line a line and the next line's first
+    /// word may fall and the break still be a wrap: none, but reaching it
+    /// exactly counts. The widest line is the only measure there is of
+    /// where the terminal wrapped, and a word that would have ended in
+    /// its last column has been seen on the next line.
+    static let wrapSlack = 1
+    /// One break that looks like a wrap is a long line above a short one,
+    /// which is also what a paragraph and the line under it look like.
+    /// So one run of lines has to have this many: two paragraphs with a
+    /// short line under each show no more than one does.
+    static let minimumWraps = 2
+
+    /// A list item's marker with the indent in front of it and the spaces
+    /// behind: where the item's text starts.
+    static let listMarker = try! NSRegularExpression(pattern: #"^[ \t]*(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]+|$)"#)
+    /// A heading, a block quote, or a line of nothing but rule characters
+    /// (a rule, or the line under a setext heading).
+    static let blockStart = try! NSRegularExpression(pattern: #"^[ \t]*(?:#{1,6}(?:[ \t]|$)|>|[-=*_][-=*_ \t]*$)"#)
+
+    static func matchLength(_ expression: NSRegularExpression, _ line: String) -> Int? {
+        let range = expression.rangeOfFirstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length))
+        return range.location == NSNotFound ? nil : range.length
+    }
+
+    static func isBlank(_ line: String) -> Bool {
+        line.allSatisfy(isIndent)
+    }
+
+    /// A line's width in the terminal: its indent counts, the spaces at
+    /// its end do not.
+    static func width(of line: String) -> Int {
+        var text = line[...]
+        while let last = text.last, isIndent(last) { text.removeLast() }
+        return text.count
+    }
+
+    /// Scripts written without spaces between words: a line of them has
+    /// no first word to measure.
+    static func isUnspaced(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.properties.isIdeographic { return true }
+        switch scalar.value {
+        case 0x3040...0x30FF, 0x0E00...0x0EFF, 0x1000...0x109F, 0x1780...0x17FF: return true
+        default: return false
+        }
+    }
+
+    /// The first word of a line, as a terminal's wrap sees it: what
+    /// stands before the first space.
+    static func firstWord(of line: String) -> Substring? {
+        let word = line.drop(while: isIndent).prefix { !$0.isWhitespace }
+        return word.unicodeScalars.contains(where: isUnspaced) ? nil : word
+    }
+
+    /// An assignment or a comparison standing as a word of its own
+    /// (`=`, `==`, `+=`, `:=`): a line of code, not of prose.
+    static func hasOperator(_ line: String) -> Bool {
+        line.split(whereSeparator: \.isWhitespace).contains { word in
+            word.contains("=") && word.allSatisfy { "=!<>+-*/:".contains($0) }
+        }
+    }
+
+    /// Whether `next` can be the rest of `line`, cut off by a wrap: it
+    /// starts no block of its own, it stands where a wrapped line does,
+    /// and neither line reads as code (a tag, a `//` comment, an
+    /// assignment). `first` says `line` is the first line of the text.
+    static func continues(_ next: String, _ line: String, first: Bool) -> Bool {
+        guard matchLength(listMarker, next) == nil, matchLength(blockStart, next) == nil, matchLength(blockStart, line) == nil else { return false }
+        // A line that starts with a word and a colon starts with a label
+        // or a key (`Note:`, YAML's `image:`), which a wrap seldom leaves
+        // there.
+        guard firstWord(of: next)?.hasSuffix(":") != true else { return false }
+        // A wrapped line starts where its line did. Under a list item it
+        // may stand anywhere up to the item's text, and under the first
+        // line anywhere: a copy that starts behind the terminal's gutter
+        // has the gutter in front of every line but that one. Any other
+        // change of indent is structure, as in code.
+        let lineIndent = indent(of: line).count, nextIndent = indent(of: next).count
+        if let item = matchLength(listMarker, line) {
+            guard nextIndent <= item else { return false }
+        } else if nextIndent != lineIndent {
+            guard first, lineIndent == 0 else { return false }
+        }
+        // A bracket belongs to the word it opens or closes, so a wrap
+        // leaves none open at a line's end or closing at a line's start;
+        // a line ending in `;`, `:` or `\` ends there.
+        let text = line.trimmingCharacters(in: .whitespaces), nextText = next.trimmingCharacters(in: .whitespaces)
+        guard let last = text.last, !"{}([;:\\".contains(last), let start = nextText.first, !"})]".contains(start) else { return false }
+        for code in [text, nextText] {
+            guard !code.hasPrefix("<"), !code.hasPrefix("//"), !hasOperator(code) else { return false }
+        }
+        return true
+    }
+
+    /// Joins lines a terminal wrapped, with one space. A wrong join
+    /// damages text and a missed one does not, so a break is a wrap only
+    /// with evidence: the next line's first word would not have fitted
+    /// within the width of the widest line (`wrapSlack`), the next line
+    /// can be a continuation (`continues`), and the text is
+    /// `minimumWrapWidth` wide and has `minimumWraps` such breaks in one
+    /// run of lines. Short
+    /// lines (an address, verse) stay apart, as does everything in a code
+    /// fence, any line that reads as a table's (a line with a `|` does),
+    /// and text whose words are not parted by spaces.
+    ///
+    /// What this cannot tell from a wrap is left to the reader: verse or
+    /// unfenced code whose lines are all nearly as wide as the widest and
+    /// pass for prose are joined.
+    public static func joiningWrappedLines(_ text: String) -> String {
+        joiningWrappedLines(text, in: nil)
+    }
+
+    /// `fence` is the code fence the text starts inside, if any.
+    static func joiningWrappedLines(_ text: String, in fence: Fence?) -> String {
+        let all = lines(text)
+        var fence = fence
+        var prose: [Bool] = []
+        prose.reserveCapacity(all.count)
+        for line in all {
+            let fenced: Bool
+            (fence, fenced) = Self.fence(after: line.content, in: fence)
+            prose.append(!fenced && !isBlank(line.content) && kind(of: line.content) == .other)
+        }
+        let widths = all.map { width(of: $0.content) }
+        let widest = all.indices.filter { prose[$0] }.map { widths[$0] }.max() ?? 0
+        guard widest >= minimumWrapWidth else { return text }
+        let first = all.firstIndex { !isBlank($0.content) }
+        let wraps = Set(all.indices.dropLast().filter { index in
+            guard prose[index], prose[index + 1],
+                  continues(all[index + 1].content, all[index].content, first: index == first),
+                  let word = firstWord(of: all[index + 1].content) else { return false }
+            return widths[index] + 1 + word.count + wrapSlack > widest
+        })
+        var most = 0, run = 0
+        for index in all.indices {
+            run = prose[index] ? run + (wraps.contains(index) ? 1 : 0) : 0
+            most = max(most, run)
+        }
+        guard most >= minimumWraps else { return text }
+        var result: [Line] = []
+        result.reserveCapacity(all.count - wraps.count)
+        for (index, line) in all.enumerated() {
+            if wraps.contains(index - 1) {
+                // The joined line ends as its last piece did.
+                let last = result.count - 1
+                result[last].content = String(result[last].content.prefix(width(of: result[last].content))) + " " + line.content.drop(while: isIndent)
+                result[last].terminator = line.terminator
+            } else {
+                result.append(line)
+            }
+        }
+        return joined(result)
+    }
+
+    // MARK: - List indent
+
+    /// A line that is one word and a colon: a YAML key as likely as an
+    /// introduction, and the list under a key is YAML's to indent.
+    static let loneKey = try! NSRegularExpression(pattern: #"^[^ \t:]+:[ \t]*$"#)
+
+    /// Moves a list that stands one to three spaces in under an
+    /// unindented line to the margin, with everything under that line up
+    /// to the next unindented one, so nested items and an item's other
+    /// lines keep their place relative to it. That is what a copy that
+    /// starts behind a terminal's gutter leaves: no indent on its first
+    /// line, the gutter in front of the rest, and so no indent every line
+    /// shares. Only a list is moved, and only when every line under the
+    /// unindented one has the list's indent: `def f():` and its body, a
+    /// list nested under an item, a list under a YAML key and anything in
+    /// a code fence stay where they are.
+    public static func removingListIndent(_ text: String) -> String {
+        removingListIndent(text, in: nil)
+    }
+
+    /// `fence` is the code fence the text starts inside, if any.
+    static func removingListIndent(_ text: String, in fence: Fence?) -> String {
+        // A line that reaches the margin may have a list under it in
+        // turn, so once more until nothing moves; every round that goes
+        // on removes indent, of which there is only so much.
+        var text = text
+        while true {
+            let next = removingListIndentOnce(text, in: fence)
+            guard next != text else { return text }
+            text = next
+        }
+    }
+
+    static func removingListIndentOnce(_ text: String, in fence: Fence?) -> String {
+        let all = lines(text)
+        var result = all
+        var fence = fence
+        // Whether the paragraph the line stands in has a list item above
+        // it: an unindented line there is that item's own, and the list
+        // under it is nested.
+        var listAbove = false
+        for (index, line) in all.enumerated() {
+            let content = line.content
+            let inList = listAbove
+            let fenced: Bool
+            (fence, fenced) = Self.fence(after: content, in: fence)
+            let item = !fenced && matchLength(listMarker, content) != nil
+            listAbove = !isBlank(content) && (listAbove || item)
+            guard !fenced, !isBlank(content), indent(of: content).isEmpty, !inList, !item,
+                  kind(of: content) == .other, matchLength(loneKey, content) == nil,
+                  let (block, depth) = listBlock(under: index, in: all, fence: fence) else { continue }
+            for index in block where !isBlank(all[index].content) {
+                result[index].content.removeFirst(depth)
+            }
+        }
+        return joined(result)
+    }
+
+    /// The lines under the unindented line at `index`, up to the next
+    /// unindented one, when they are a list one to three spaces in and
+    /// every one of them has that indent, with the indent. `fence` is the
+    /// fence open after that line.
+    static func listBlock(under index: Int, in all: [Line], fence: Fence?) -> (lines: Range<Int>, depth: Int)? {
+        var fence = fence
+        var depth: Substring?
+        var end = index + 1
+        while end < all.count {
+            let content = all[end].content
+            let fenced: Bool
+            (fence, fenced) = Self.fence(after: content, in: fence)
+            if !isBlank(content) {
+                let own = indent(of: content)
+                if own.isEmpty, !fenced { break }
+                if depth == nil {
+                    guard !fenced, matchLength(listMarker, content) != nil, (1...3).contains(own.count), own.allSatisfy({ $0 == " " }) else { return nil }
+                    depth = own
+                }
+                guard let depth, content.hasPrefix(depth) else { return nil }
+            }
+            end += 1
+        }
+        return depth.map { ((index + 1)..<end, $0.count) }
     }
 
     // MARK: - Trailing whitespace
