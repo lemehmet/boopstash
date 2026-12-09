@@ -415,7 +415,7 @@ public enum PastedTextCleanup {
             let item = !fenced && matchLength(listMarker, content) != nil
             listAbove = !isBlank(content) && (listAbove || item)
             guard !fenced, !isBlank(content), indent(of: content).isEmpty, !inList, !item,
-                  kind(of: content) == .other, introducesList(content),
+                  kind(of: content) == .other, introducesList(content, under: index > 0 ? all[index - 1].content : nil),
                   let (block, depth) = listBlock(under: index, in: all, fence: fence) else { continue }
             for index in block where !isBlank(all[index].content) {
                 result[index].content.removeFirst(depth)
@@ -436,10 +436,18 @@ public enum PastedTextCleanup {
     /// and not a line that reads as code: a tag, a comment's opening, an
     /// assignment, a line that ends in a bracket, `;` or `\`, or one with
     /// a call in it (`def f():`), whose colon is then no introduction's.
-    static func introducesList(_ line: String) -> Bool {
+    ///
+    /// `above` is the line right over `line`, if there is one. A rule of
+    /// dashes is a rule under a blank line or a line of prose, and a
+    /// removed line of a diff under one of that diff's lines: a header, a
+    /// changed line, or a context line, which stands a space in.
+    static func introducesList(_ line: String, under above: String? = nil) -> Bool {
         guard matchLength(loneKey, line) == nil else { return false }
         // `---` starts with a diff's marker and is a rule all the same.
-        if matchLength(blockStart, line) != nil { return true }
+        if matchLength(blockStart, line) != nil {
+            guard line.first == "-", let above, !isBlank(above) else { return true }
+            return indent(of: above).isEmpty && !isDiffRecord(above)
+        }
         let text = line.trimmingCharacters(in: .whitespaces)
         guard let first = text.first, let last = text.last else { return false }
         guard !text.hasPrefix("@@"), first != "-", first != "+" else { return false }
@@ -455,7 +463,8 @@ public enum PastedTextCleanup {
     }
 
     /// Whether the unindented `line` under a block reads as a line of a
-    /// unified diff: the record for a file's missing last newline, which
+    /// unified diff: the header of the next hunk (`@@`) or of the next
+    /// file (`diff `), the record for a file's missing last newline, which
     /// starts with a backslash, or a changed line, which starts with `-`
     /// or `+`. Two things start so and are no diff's: a rule (`---`), and
     /// a list item as one is written at the margin, the marker, one
@@ -465,7 +474,7 @@ public enum PastedTextCleanup {
     /// (`- - old`).
     static func isDiffRecord(_ line: String) -> Bool {
         guard let first = line.first else { return false }
-        if first == "\\" { return true }
+        if first == "\\" || line.hasPrefix("@@") || line.hasPrefix("diff ") { return true }
         guard first == "-" || first == "+" else { return false }
         let rest = line.dropFirst()
         if rest.allSatisfy(isIndent) { return true }

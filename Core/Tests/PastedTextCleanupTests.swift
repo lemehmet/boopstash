@@ -902,6 +902,7 @@ import Testing
         ("Changes\n---\n  - one\n  - two\n", "Changes\n---\n- one\n- two\n"),
         ("Two changes:\n  - one\n  - two\n---\nAfter.\n", "Two changes:\n- one\n- two\n---\nAfter.\n"),
         ("Two changes:\n  - one\n\n---\n", "Two changes:\n- one\n\n---\n"),
+        ("Two changes.\n\n---\n  - one\n", "Two changes.\n\n---\n- one\n"),
         ("Two changes:\n  - one\n- two\n", "Two changes:\n- one\n- two\n"),
         ("Two changes:\n  - one\n+ two\n", "Two changes:\n- one\n+ two\n"),
         ("Two changes:\n  - one\n- - -\nAfter.\n", "Two changes:\n- one\n- - -\nAfter.\n"),
@@ -941,6 +942,14 @@ import Testing
         "The patch:\n - one\n+ 1. new\n",
         "The patch:\n - one\n-   - nested\n - two\n",
         "The patch:\n - name: one\n+  value: 1\n - name: two\n",
+        // The header of the next hunk or of the next file ends it too.
+        "The patch:\n - one\n - two\n@@ -4,2 +4,2 @@\n-old\n+new\n",
+        "The patch:\n - one\n - two\ndiff --git a/notes.md b/notes.md\n",
+        // A removed line of nothing but dashes is no rule over a list:
+        // under the hunk header, a changed line and a context line.
+        "@@ -1,3 +1,2 @@\n---\n - one\n - two\n",
+        "+new\n----\n - one\n",
+        "@@ -1,4 +1,3 @@\n context\n----\n - one\n - two\n",
     ]
 
     /// Code a few spaces in whose lines start with an operator and a
