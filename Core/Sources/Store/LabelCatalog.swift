@@ -27,6 +27,15 @@ public struct LabelCatalog: Equatable, Sendable {
         return ids.compactMap { byID[$0] }
     }
 
+    /// The labels every one of `noteIDs` carries: what the labels sheet for
+    /// several notes ticks when it opens (#336). Empty for no notes.
+    public func commonLabelIDs(of noteIDs: [UUID]) -> Set<UUID> {
+        guard let first = noteIDs.first else { return [] }
+        return noteIDs.dropFirst().reduce(into: Set(labelIDsByNote[first] ?? [])) { common, id in
+            common.formIntersection(labelIDsByNote[id] ?? [])
+        }
+    }
+
     /// How many notes carry each label; a label on none is absent.
     public var useCounts: [UUID: Int] {
         labelIDsByNote.values.reduce(into: [:]) { counts, ids in
@@ -115,13 +124,15 @@ public struct LabelPicker: Equatable, Sendable {
 
     public let rows: [Row]
 
-    public init(labels: [NoteLabel], typed text: String) {
+    /// `offersCreate` false leaves out the offer to create a label: the
+    /// sheet for several notes only ticks labels there are (#336).
+    public init(labels: [NoteLabel], typed text: String, offersCreate: Bool = true) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let matches = trimmed.isEmpty ? labels : labels.filter {
             $0.name.range(of: trimmed, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
         var rows = matches.map(Row.label)
-        if LabelName.problem(trimmed, among: labels) == nil { rows.append(.create(trimmed)) }
+        if offersCreate, LabelName.problem(trimmed, among: labels) == nil { rows.append(.create(trimmed)) }
         self.rows = rows
     }
 

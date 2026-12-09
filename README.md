@@ -45,6 +45,27 @@ changes three things:
 Boop's scripts keep working.
 
 <!-- help:mac -->
+## Several notes at once
+
+In the list, ⌘ click, ⇧ click or ⌘A selects several notes. The pane beside
+the list then shows how many are selected, with three things to do to all of
+them; the same three are on the selection's context menu. A right click on a
+note outside the selection acts on that note alone.
+
+- **Labels…** (⌃⌘L) opens a checklist with the labels every selected note
+  carries already ticked. Type to filter, ↑ and ↓ to move, Return to tick.
+  **Apply** (⌘Return) replaces the labels on all the selected notes with the
+  ticked ones, so a label left unticked comes off every one of them.
+- **Export Selected Notes…** (File menu, ⌥⇧⌘E) writes them to a new dated
+  folder as Export All Notes… does: a Markdown file per note, with its
+  labels and the images it shows.
+- **Delete** (⌘⌫ with the list in focus, or the Note menu) asks before it
+  deletes two or more notes. There is no trash and no undo, and with iCloud
+  sync on the notes go from your other devices too.
+
+If a filter hides some of the selected notes, they leave the selection: the
+actions reach only notes you can see.
+
 ## Command line
 
 The app carries a sandboxed `boopstash` command. The Homebrew cask puts

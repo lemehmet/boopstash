@@ -57,6 +57,13 @@ struct BoopstashApp: App {
                     if let model = delegate.model { ExportPanel.run(model: model) }
                 }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
+                // The notes selected in the list (#336). No key-binding
+                // preset uses ⌥⇧⌘E.
+                Button("Export Selected Notes…") {
+                    if let model = delegate.model { ExportPanel.run(model: model, only: model.selectedNotes) }
+                }
+                .keyboardShortcut("e", modifiers: [.command, .option, .shift])
+                .disabled(delegate.model?.selectedNotes.isEmpty ?? true)
             }
             CommandGroup(after: .pasteboard) {
                 Button("Paste as Markdown") {
@@ -90,7 +97,7 @@ struct BoopstashApp: App {
                 .disabled(!(delegate.model?.editorHasFocus ?? false))
             }
             ScriptCommands(model: delegate.model)
-            NoteCommands()
+            NoteCommands(model: delegate.model)
             CommandGroup(after: .textEditing) {
                 // Shortcuts come from the key-binding preset (⇧⌥F in VS Code,
                 // ⌥⌘L in JetBrains), so the menu shows none of its own.
@@ -330,6 +337,8 @@ struct MainWindow: View {
     @State private var whatsNew: WhatsNewItem?
     /// The window this view is in, which its sheets hang on.
     @State private var host = HostWindowReader.Host()
+    /// ⌘⌫ with the list in focus deletes the selection (#336).
+    @State private var deleteKey = NoteListDeleteKey()
     let keymap: Keymap
     let appearance: EditorAppearance
 
@@ -341,9 +350,23 @@ struct MainWindow: View {
             if let id = model.selection, let note = model.note(id: id) {
                 NoteDetail(model: model, note: note, keymap: keymap, appearance: appearance)
                     .id(id)
+            } else if model.selectedNotes.count > 1 {
+                SelectedNotesPane(model: model, noteIDs: model.selectedNotes)
             } else {
                 ContentUnavailableView("No note selected", systemImage: "note.text")
             }
+        }
+        // Several notes at once (#336): their labels sheet, and the question
+        // before more than one note is deleted.
+        .sheet(item: $model.labelsSheet) { request in
+            SeveralNotesLabelsSheet(model: model, request: request)
+        }
+        .confirmationDialog(model.deleteQuestion.map { "Delete \($0.count) notes?" } ?? "",
+                            isPresented: Binding(get: { model.deleteQuestion != nil }, set: { if !$0 { model.deleteQuestion = nil } })) {
+            Button("Delete", role: .destructive) { model.confirmDelete() }
+            Button("Cancel", role: .cancel) { model.deleteQuestion = nil }
+        } message: {
+            Text("This cannot be undone. With iCloud sync on, the notes are deleted on your other devices too.")
         }
         .onChange(of: model.selection) { old, _ in
             guard let old else { return }
@@ -359,6 +382,15 @@ struct MainWindow: View {
             WhatsNewSheet(model: model, releases: item.releases)
         }
         .background(HostWindowReader(host: host))
+        .onAppear {
+            deleteKey.install(window: { [host] in host.window }) {
+                let targets = model.selectedNotes
+                guard !targets.isEmpty else { return false }
+                model.requestDelete(targets)
+                return true
+            }
+        }
+        .onDisappear { deleteKey.remove() }
         .task {
             // Once the window is up, and after anything launch itself put
             // over it; if something is in the way the notes wait for the
