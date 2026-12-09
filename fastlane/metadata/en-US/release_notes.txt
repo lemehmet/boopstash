@@ -1,5 +1,5 @@
 • Select several notes in the list with ⌘ click, ⇧ click or ⌘A, then delete, export or label them together.
-• New keys for table selection, Clean Up Pasted Text, Fold All, the previous and next note, and Remove All Labels. Help lists them.
+• New keys for table selection, Clean Up Pasted Text, Fold All, the previous and next note, and Remove All Labels. The Edit menu and Help show them.
 • Clean Up Pasted Text joins lines a terminal wrapped and moves an indented list to the margin.
 • The editor has the keyboard every time a note opens.
 • Help ▸ Check for Updates… opens the releases page on GitHub in your browser. The App Store version is updated by the store and has no such item.
