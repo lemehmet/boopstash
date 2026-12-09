@@ -82,6 +82,34 @@ public struct KeyChord: Hashable, Sendable, CustomStringConvertible {
         parts.append(key)
         return parts.joined(separator: "+")
     }
+
+    /// The characters Shift makes on the U.S. layout, and the key each is
+    /// on. The presets spell their chords for that layout (ADR 0003).
+    static let shiftedCharacters: [String: String] = [
+        "~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
+        "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", "\"": "'", "<": ",", ">": ".", "?": "/",
+    ]
+
+    /// This chord as a menu shows it, which is as the keys pressed: a chord
+    /// named by the character Shift makes (`shift+alt+cmd+{`, as a key
+    /// press arrives) is the key that character is on, with the one Shift:
+    /// ⇧⌥⌘[. Nil for a chord a menu does not show:
+    ///
+    /// - one with no ⌘, ⌃ or ⌥ (a letter, Tab, ⇧Enter): in a menu that is
+    ///   a key that types, and the menu would take it from every field;
+    /// - one no key press arrives as on the U.S. layout: `cmd+{` without
+    ///   Shift, or `shift+cmd+[` and `shift+cmd+1`, which arrive as `{` and
+    ///   `!`. The editor never runs these, so a menu showing them would be
+    ///   the only thing that did.
+    public var menuKey: KeyChord? {
+        guard !modifiers.isDisjoint(with: [.command, .control, .option]) else { return nil }
+        if Self.namedKeys.contains(key) { return self }
+        if let base = Self.shiftedCharacters[key] {
+            return modifiers.contains(.shift) ? KeyChord(base, modifiers) : nil
+        }
+        if modifiers.contains(.shift), Self.shiftedCharacters.values.contains(key) { return nil }
+        return self
+    }
 }
 
 /// The built-in tables. VS Code is the default (ADR 0003).
@@ -220,14 +248,23 @@ public struct Keymap: Sendable {
     public private(set) var bindings: [KeyChord: EditorCommand]
     /// Override entries that could not be applied, for Settings to show.
     public private(set) var problems: [String]
+    /// Which layer each chord in `bindings` came from: 0 for the preset, 1
+    /// for the Linux habits, and 2 and up for the entries of
+    /// `keybindings.json` in the order they were written. The menu's choice
+    /// among a command's chords goes by it (`chords(for:)`).
+    private var layers: [KeyChord: Int]
 
     /// `fileProblems` are carried through from reading `keybindings.json`
     /// (`OverridesFile.problems`), so Settings shows one list.
     public init(preset: KeymapPreset = .vsCode, linuxHabits: Bool = false, overrides: [Override] = [], fileProblems: [String] = []) {
         var bindings = preset.bindings
-        if linuxHabits { bindings.merge(KeymapPreset.linuxHabits) { _, new in new } }
+        var layers = bindings.mapValues { _ in 0 }
+        if linuxHabits {
+            bindings.merge(KeymapPreset.linuxHabits) { _, new in new }
+            for chord in KeymapPreset.linuxHabits.keys { layers[chord] = 1 }
+        }
         var problems = fileProblems
-        for entry in overrides {
+        for (index, entry) in overrides.enumerated() {
             guard let chord = KeyChord(parsing: entry.key) else {
                 problems.append("\"\(entry.key)\": unknown key")
                 continue
@@ -241,17 +278,46 @@ public struct Keymap: Sendable {
                 continue
             }
             if removing {
-                if bindings[chord] == command { bindings[chord] = nil }
+                if bindings[chord] == command {
+                    bindings[chord] = nil
+                    layers[chord] = nil
+                }
             } else {
                 bindings[chord] = command
+                layers[chord] = 2 + index
             }
         }
         self.bindings = bindings
         self.problems = problems
+        self.layers = layers
     }
 
     public func command(for chord: KeyChord) -> EditorCommand? {
         bindings[chord]
+    }
+
+    /// Every chord that runs `command`, the one to show for it first: a
+    /// chord `keybindings.json` gave it before one of the Linux habits, and
+    /// that before the preset's; of two entries of the file, the later one,
+    /// as the later entry is the one that wins a key. Within one layer the
+    /// chord with fewer modifiers is first, and then the one whose spelling
+    /// (`cmd+k`) sorts first, so the answer never depends on the order of a
+    /// dictionary.
+    public func chords(for command: EditorCommand) -> [KeyChord] {
+        bindings.filter { $0.value == command }.keys.sorted { one, other in
+            let layer = (layers[one] ?? 0, layers[other] ?? 0)
+            if layer.0 != layer.1 { return layer.0 > layer.1 }
+            let count = (one.modifiers.rawValue.nonzeroBitCount, other.modifiers.rawValue.nonzeroBitCount)
+            if count.0 != count.1 { return count.0 < count.1 }
+            return one.description < other.description
+        }
+    }
+
+    /// The key a menu shows beside `command`: the first of `chords(for:)`
+    /// that a menu can show (`KeyChord.menuKey`), as the keys pressed. Nil
+    /// when the command has no chord, or none a menu can show.
+    public func menuKey(for command: EditorCommand) -> KeyChord? {
+        chords(for: command).lazy.compactMap(\.menuKey).first
     }
 
     /// One `keybindings.json` entry, in VS Code's shape.

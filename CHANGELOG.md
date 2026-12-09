@@ -59,6 +59,14 @@ breaking changes may land in a minor release.
   list, or a new note. The editor asked for the keyboard a moment after
   its note loaded, which was sometimes before it was in the window. It
   now takes the keyboard as it comes into the window (#345).
+- **Mac: the Edit menu shows the keys of the editor's commands.** Format
+  Document, Clean Up Pasted Text and the items of Edit ▸ Table and Edit ▸
+  Folding showed no key, so the keys could not be found from the menu. Each
+  now shows the key that runs it: the key-binding preset's, or the one
+  `keybindings.json` gives it, and none when the key was taken away there.
+  The menu follows a change of preset without a restart. A key is the
+  editor's as before: it does nothing new while the list, the filter or a
+  sheet has the keyboard (#350).
 
 ## v0.5.3 — 2026-12-04
 

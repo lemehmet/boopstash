@@ -97,6 +97,17 @@ Shift makes of it, so ⇧⌥⌘[ is `shift+alt+cmd+{` and ⇧⌘- is `shift+cmd+
 While VoiceOver is on it keeps ⌃⌥ with a letter for itself; the table
 commands are then in Edit ▸ Table.
 
+The Edit menu shows these keys beside its items (Format Document, Clean Up
+Pasted Text, Edit ▸ Table and Edit ▸ Folding), as they are now: the preset's
+key, or the one `keybindings.json` gives the command. When a command has
+several keys the menu shows one: a key from `keybindings.json` before the
+preset's, and of two from the file the later one. A command whose key was
+taken away shows none and still works from the menu. A key without ⌘, ⌃ or
+⌥ in it (a letter, Tab) works in the editor but is not shown, since in a
+menu it would be a key that types. A key in the menu is still the editor's:
+it runs the command while the editor has the keyboard and does nothing
+elsewhere.
+
 ## Command line
 
 The app carries a sandboxed `boopstash` command. The Homebrew cask puts
