@@ -6,6 +6,8 @@ breaking changes may land in a minor release.
 
 ## Unreleased
 
+## v0.5.4 — 2026-12-09
+
 ### New
 
 - **Mac: select several notes to delete, export or label.** ⌘ click,
