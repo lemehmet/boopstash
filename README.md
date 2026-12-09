@@ -94,8 +94,10 @@ Any editor key can be changed or taken away in `keybindings.json`
 format: `{"key": "ctrl+cmd+v", "command": "-cleanUpPastedText"}` takes ⌃⌘V
 away from the cleanup. A key pressed with Shift is named by the character
 Shift makes of it, so ⇧⌥⌘[ is `shift+alt+cmd+{` and ⇧⌘- is `shift+cmd+_`.
-While VoiceOver is on it keeps ⌃⌥ with a letter for itself; the table
-commands are then in Edit ▸ Table.
+While VoiceOver is on it keeps ⌃⌥ with a letter for itself, so ⌃⌥C, ⌃⌥R,
+⌃⌥L and ⌃⌥T do not reach BoopStash; the table commands are then in
+Edit ▸ Table, or give them keys of your own: `{"key": "ctrl+cmd+t",
+"command": "selectTable"}`.
 
 The Edit menu shows these keys beside its items (Format Document, Clean Up
 Pasted Text, Edit ▸ Table and Edit ▸ Folding), as they are now: the preset's

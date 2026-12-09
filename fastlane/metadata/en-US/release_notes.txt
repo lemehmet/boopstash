@@ -1,3 +1,7 @@
+• Select several notes in the list with ⌘ click, ⇧ click or ⌘A, then delete, export or label them together.
+• New keys for table selection, Clean Up Pasted Text, Fold All, the previous and next note, and Remove All Labels. The Edit menu and Help show them.
+• Clean Up Pasted Text joins lines a terminal wrapped and moves an indented list to the margin.
+• The editor has the keyboard every time a note opens.
 • Help ▸ Check for Updates… opens the releases page on GitHub in your browser. The App Store version is updated by the store and has no such item.
 • Undo after the box of lines for Fix closed no longer crashes.
 • Edit ▸ Table selects a column, row or cells of a table in a note, and Copy then takes just those cells.
@@ -5,27 +9,3 @@
 • A script whose error could not be read is reported instead of stopping.
 • A script that fails says the line and column of the error. In the script workbench, double-click the error to go there.
 • Fixed a crash that Undo (⌘Z) could cause after switching notes.
-• Settings ▸ Model: point BoopStash at a language model you run yourself, and the script workbench can draft a script from a plain instruction. Off until you set it up; a mark beside Generate says what is sent and where.
-• Scripts ▸ Script Workbench… (⌃⌘B): write or adapt a script, run it to see what it would change as a diff, edit and run again, then keep the result and save the script for next time. It has a window of its own, which can be any size or full screen.
-• Scripts ▸ Run Script with Preview… (⌥⌘B) shows what a script would change as a diff, to keep or discard.
-• Help ▸ BoopStash Help shows what the app does and how it treats your notes, without going online.
-• What's New: after an update, BoopStash shows once what changed. The notes stay in Help ▸ What's New and in Settings, and can be copied or saved as a note.
-• Clean Up Pasted Text in the Edit menu tidies text copied from a terminal: tables become Markdown tables, and shared indentation, trailing spaces and colour codes go.
-• Copy Text from Image: right-click an image in the editor to copy the text in it, or to insert that text below the image.
-• Text read from images keeps its rows, so a screenshot of a table pastes into a spreadsheet as a table.
-• Letting go of the preview divider where you grabbed it no longer changes the split.
-• Window ▸ BoopStash (⌘0) brings the main window back after it is closed; New Note opens it too.
-• Find and replace in a note, as in VS Code: ⌘F opens a widget with Match Case, Whole Word and Regular Expression toggles and the match count; ⌥⌘F unfolds the replace row; Enter and ⇧Enter step through the matches; $1 works in regular expression replacements.
-• With iCloud sync on, a note edited soon after its first sync is no longer emptied into a "(conflict)" copy.
-• The note list no longer stays on an old filter when the filter changes twice in quick succession.
-• BoopStash ▸ Install Command Line Tool… puts the boopstash command on your PATH, for copies not installed with Homebrew.
-• The preview beside the editor keeps the size you drag it to, across notes and relaunches.
-• Labels: put coloured labels on notes, see them as chips in the list, and filter by them. Settings ▸ Labels makes, renames and recolours them.
-• Report a Problem in the Help menu makes a note describing the app and what is on screen, with an optional screenshot of the window, ready to copy into an issue.
-• The editor shows its text again: the folding gutter no longer paints over the note.
-• Search by meaning: a search also finds notes that say the same thing in other words, using a small language model on your Mac. Show Similar Notes lists a note's closest neighbours.
-• Folding: fold code blocks, JSON, XML and HTML elements and Markdown sections from the gutter or the Edit menu.
-• A boopstash command for the terminal: pipe output into a note, and list, search and show notes, with JSON output.
-• Format Document for Python, Go, shell, C, C++ and Java.
-• The language menu shows the language in use; the toolbar has Paste as Markdown, Run Script and the previews.
-• The preview is for Markdown notes; XML formatting keeps text exactly; long notes with many images scroll smoothly.

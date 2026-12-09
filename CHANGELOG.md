@@ -6,6 +6,8 @@ breaking changes may land in a minor release.
 
 ## Unreleased
 
+## v0.5.4 — 2026-12-09
+
 ### New
 
 - **Mac: select several notes to delete, export or label.** ⌘ click,
@@ -32,7 +34,10 @@ breaking changes may land in a minor release.
   (⌃⌥⌘L) takes every label off the open note or the selected notes, and
   asks first when more than one note would change. The editor's new keys
   can be changed in `keybindings.json` like any other; Clean Up Pasted
-  Text is the new `cleanUpPastedText` command there. Help lists the keys
+  Text is the new `cleanUpPastedText` command there. Help lists the keys.
+  Known conflict: while VoiceOver is on it keeps ⌃⌥ with a letter for
+  itself, so the four table keys do not reach the app; the commands stay
+  in Edit ▸ Table, and `keybindings.json` can give them other keys
   (#337).
 
 ### Fixed
