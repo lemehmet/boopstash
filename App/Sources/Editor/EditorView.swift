@@ -32,6 +32,10 @@ struct EditorView: NSViewRepresentable {
     /// Called when this editor gains or loses focus, goes away, or its
     /// language changes: what the editor-only menu commands depend on.
     var onFocusChange: () -> Void = {}
+    /// Whether the editor takes the keyboard as its note loads. It does,
+    /// except for a note Previous or Next Note opens while the keyboard is
+    /// in the list or the filter field (#337). Asked once for each load.
+    var takesKeyboard: () -> Bool = { true }
     /// The language the editor highlights, whenever it changes (#151).
     var onLanguage: (SyntaxLanguage?) -> Void = { _ in }
     let onChange: (String) -> Void
@@ -68,7 +72,7 @@ struct EditorView: NSViewRepresentable {
             view.setSelectedRange(NSRange(location: 0, length: 0))
             view.undoManager?.removeAllActions()
             view.scrollToBeginningOfDocument(nil)
-            DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
+            if takesKeyboard() { DispatchQueue.main.async { view.window?.makeFirstResponder(view) } }
         } else {
             view.syntax.setChoice(syntax)
             if context.coordinator.revision != revision {

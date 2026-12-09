@@ -285,4 +285,52 @@ import Testing
         #expect(NoteListSelection.targets(clicked: outside, selected: [a, b, c]) == [outside])
         #expect(NoteListSelection.targets(clicked: a, selected: []) == [a])
     }
+
+    // MARK: Previous and Next Note (#337)
+
+    @Test func previousAndNextMoveThroughTheListAndStopAtItsEnds() {
+        let shown = (0..<5).map { _ in UUID() }
+        #expect(NoteListSelection.neighbor(.next, of: [shown[2]], shown: shown) == shown[3])
+        #expect(NoteListSelection.neighbor(.previous, of: [shown[2]], shown: shown) == shown[1])
+        #expect(NoteListSelection.neighbor(.previous, of: [shown[0]], shown: shown) == nil, "the first note")
+        #expect(NoteListSelection.neighbor(.next, of: [shown[0]], shown: shown) == shown[1])
+        #expect(NoteListSelection.neighbor(.next, of: [shown[4]], shown: shown) == nil, "the last note")
+        #expect(NoteListSelection.neighbor(.previous, of: [shown[4]], shown: shown) == shown[3])
+    }
+
+    @Test func aListOfOneNoteOrNoneHasNowhereToGo() {
+        let only = UUID()
+        #expect(NoteListSelection.neighbor(.next, of: [only], shown: [only]) == nil)
+        #expect(NoteListSelection.neighbor(.previous, of: [only], shown: [only]) == nil)
+        #expect(NoteListSelection.neighbor(.next, of: [only], shown: []) == nil)
+        #expect(NoteListSelection.neighbor(.previous, of: [], shown: []) == nil)
+    }
+
+    @Test func withNoNoteOfTheListOpenNextIsTheFirstAndPreviousTheLast() {
+        let shown = (0..<3).map { _ in UUID() }
+        #expect(NoteListSelection.neighbor(.next, of: [], shown: shown) == shown[0])
+        #expect(NoteListSelection.neighbor(.previous, of: [], shown: shown) == shown[2])
+        // The open note stays open when a filter takes it out of the list.
+        let hidden = UUID()
+        #expect(NoteListSelection.neighbor(.next, of: [hidden], shown: shown) == shown[0])
+        #expect(NoteListSelection.neighbor(.previous, of: [hidden], shown: shown) == shown[2])
+    }
+
+    @Test func fromSeveralSelectedNotesTheMoveIsFromTheirEnds() {
+        let shown = (0..<5).map { _ in UUID() }
+        #expect(NoteListSelection.neighbor(.next, of: [shown[1], shown[3]], shown: shown) == shown[4])
+        #expect(NoteListSelection.neighbor(.previous, of: [shown[1], shown[3]], shown: shown) == shown[0])
+        #expect(NoteListSelection.neighbor(.next, of: [shown[3], shown[4]], shown: shown) == nil)
+        #expect(NoteListSelection.neighbor(.previous, of: [shown[0], shown[4]], shown: shown) == nil)
+    }
+
+    // MARK: Remove All Labels (#337)
+
+    @Test func onlyNotesThatCarryALabelWouldChange() {
+        let a = UUID(), b = UUID(), bare = UUID(), x = UUID()
+        let catalog = LabelCatalog(labelIDsByNote: [a: [x], b: [x], bare: []])
+        #expect(catalog.labelled(among: [bare, b, a]) == [b, a], "in the order given")
+        #expect(catalog.labelled(among: [bare, UUID()]).isEmpty)
+        #expect(catalog.labelled(among: []).isEmpty)
+    }
 }

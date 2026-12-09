@@ -1140,6 +1140,7 @@ final class BoopTextView: NSTextView {
         case .pasteAsMarkdown: pasteAsMarkdown(nil)
         case .formatDocument: formatDocument(nil)
         case .formatJSONSortingKeys: formatJSONSortingKeys(nil)
+        case .cleanUpPastedText: cleanUpPastedText(nil)
         case .fold: fold(nil)
         case .unfold: unfold(nil)
         case .foldAll: foldAll(nil)

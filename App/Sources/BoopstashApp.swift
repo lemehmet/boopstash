@@ -110,13 +110,14 @@ struct BoopstashApp: App {
                 }
                 .disabled(!(delegate.model?.canSortJSONKeys ?? false))
                 // Tables to Markdown and terminal leftovers removed (#244);
-                // also in the script picker.
+                // also in the script picker. ⌃⌘V in every preset.
                 Button(BuiltInCommand.cleanUpPastedText.name) {
                     NSApp.sendAction(#selector(BoopTextView.cleanUpPastedText(_:)), to: nil, from: nil)
                 }
                 .disabled(!(delegate.model?.editorHasFocus ?? false))
                 // Cells, rows and columns of a table in the note's source,
                 // selected a range a cell and copied as cells (ADR 0003).
+                // ⌃⌥C, ⌃⌥R, ⌃⌥L and ⌃⌥T in every key-binding preset.
                 Menu("Table") {
                     Button("Select Cell") { NSApp.sendAction(#selector(BoopTextView.selectTableCell(_:)), to: nil, from: nil) }
                     Button("Select Row") { NSApp.sendAction(#selector(BoopTextView.selectTableRow(_:)), to: nil, from: nil) }
@@ -128,7 +129,8 @@ struct BoopstashApp: App {
                 .disabled(!(delegate.model?.editorHasFocus ?? false))
                 Divider()
                 // Folding (#155); shortcuts from the key-binding preset
-                // (⌥⌘[ and ⌥⌘] in VS Code, ⌘- and ⌘= in JetBrains).
+                // (⌥⌘[ and ⌥⌘] in VS Code and Emacs, with ⇧ for Fold All
+                // and Unfold All; ⌘- and ⌘= in JetBrains).
                 Menu("Folding") {
                     Button("Fold") { NSApp.sendAction(#selector(BoopTextView.fold(_:)), to: nil, from: nil) }
                     Button("Unfold") { NSApp.sendAction(#selector(BoopTextView.unfold(_:)), to: nil, from: nil) }
@@ -357,6 +359,7 @@ struct MainWindow: View {
     /// is shown by one window: the one in front when it was asked for.
     @State private var showsLabelsSheet = false
     @State private var asksDelete = false
+    @State private var asksRemoveLabels = false
     let keymap: Keymap
     let appearance: EditorAppearance
 
@@ -393,6 +396,19 @@ struct MainWindow: View {
         }
         .onChange(of: model.deleteQuestion, initial: true) { _, ids in
             asksDelete = ids != nil && MainWindowRegistry.shows(host.window, among: NSApp.orderedWindows)
+        }
+        // Note ▸ Remove All Labels for two or more notes that carry some
+        // (#337): asked of the model as the delete is, and by one window.
+        .confirmationDialog(model.removeLabelsQuestion.map { "Remove all labels from \($0.count) notes?" } ?? "",
+                            isPresented: Binding(get: { asksRemoveLabels && model.removeLabelsQuestion != nil },
+                                                 set: { if !$0 { model.removeLabelsQuestion = nil } })) {
+            Button("Remove", role: .destructive) { model.confirmRemoveAllLabels() }
+            Button("Cancel", role: .cancel) { model.removeLabelsQuestion = nil }
+        } message: {
+            Text("This cannot be undone. The labels themselves stay, for other notes.")
+        }
+        .onChange(of: model.removeLabelsQuestion, initial: true) { _, ids in
+            asksRemoveLabels = ids != nil && MainWindowRegistry.shows(host.window, among: NSApp.orderedWindows)
         }
         .onChange(of: model.selection) { old, _ in
             guard let old else { return }

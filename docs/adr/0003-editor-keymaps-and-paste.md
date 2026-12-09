@@ -84,8 +84,10 @@ be a rich-text or full markdown editor.
     makes a drag inside a table select whole cells, a double click a cell
     and a Shift click the cells from where the last one began; a plain
     click still places the caret, and outside a table, or with ⌘, ⌥ or ⌃
-    held, the mouse does what it always did. None has a key in a preset;
-    all five are commands `keybindings.json` can bind.
+    held, the mouse does what it always did. All five are commands
+    `keybindings.json` can bind. As decided on 2026-12-04 none had a key
+    in a preset; the four Select commands have had one since 2026-12-08
+    (the amendment below).
   - **The selection is AppKit's own,** one range for each cell's text, so
     there is no overlay and typing, Cut and Delete act on it as on any
     selection. A selection of several ranges cannot hold an empty one, so
@@ -102,6 +104,35 @@ be a rich-text or full markdown editor.
   - The preview's table is not selectable; that would be its own change.
   The parsing, the cell arithmetic and the copied text are pure functions
   in Core (`TextTable`).
+
+- **BoopStash's own commands have keys in every preset** (amended
+  2026-12-08). A preset copies an editor's keys, and no editor has a key
+  for selecting a table's column or for cleaning up a paste, so these
+  were reachable only from the Edit menu or by writing `keybindings.json`.
+  They now have the same keys in all three presets, bound in the shared
+  table like the find keys and changed or removed in `keybindings.json`
+  like any other:
+  - **Table selection:** ⌃⌥C Select Cell, ⌃⌥R Select Row, ⌃⌥L Select
+    Column, ⌃⌥T Select Table. Drag Selects Cells stays without a key.
+    The chord is read by the key (`charactersIgnoringModifiers`), not by
+    the character Option makes of it on the layout in use. VoiceOver
+    keeps ⌃⌥ with a letter for itself while it is on; the Edit ▸ Table
+    items remain.
+  - **Clean Up Pasted Text:** ⌃⌘V, a new `cleanUpPastedText` editor
+    command.
+  - **Fold All and Unfold All:** ⇧⌥⌘[ and ⇧⌥⌘] in the VS Code and Emacs
+    presets, beside ⌥⌘[ and ⌥⌘] for Fold and Unfold, which the Emacs
+    preset now has too. VS Code's own Fold All is a key sequence
+    (⌘K ⌘0), and a chord is one combination. A key pressed with Shift
+    arrives as the character Shift makes of it, so these two are bound
+    as `{` and `}`, as the Emacs preset's ⌥⇧< already was. The JetBrains
+    preset keeps its own ⇧⌘- and ⇧⌘=, which are bound as `-` and `=` and
+    so do not match what arrives (`_` and `+`): #341.
+  - **Editor keys are not shown in the Edit menu,** as before: they come
+    from the preset and reach the editor before the menus.
+  The keys were checked against the three presets with and without the
+  Linux layer (a Core test fails on a chord in two layers), the app's
+  menus, AppKit's standard key bindings and the system's shortcuts.
 
 ## Engine spike criteria (milestone 1)
 

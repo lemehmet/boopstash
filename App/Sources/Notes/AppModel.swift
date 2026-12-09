@@ -17,6 +17,8 @@ final class AppModel {
     var selection: UUID? {
         didSet {
             guard selection != oldValue else { return }
+            // Only the note Previous or Next Note is opening opens quietly.
+            if selection != openingQuietly { openingQuietly = nil }
             // Set from outside the list (a new note, a capture): the list
             // shows that note selected, and nothing else.
             if let selection {
@@ -39,6 +41,13 @@ final class AppModel {
     var deleteQuestion: [UUID]?
     /// The labels sheet for several notes, while it is up.
     var labelsSheet: SeveralNotesLabels?
+    /// The notes Remove All Labels is asking about, while its question is
+    /// up (#337).
+    var removeLabelsQuestion: [UUID]?
+    /// The note Previous or Next Note is opening while the keyboard is
+    /// somewhere other than the editor: its editor leaves the keyboard
+    /// there, where an editor otherwise takes it as its note opens (#337).
+    @ObservationIgnored var openingQuietly: UUID?
     var query = NoteQuery() {
         didSet {
             guard query != oldValue else { return }
@@ -267,6 +276,8 @@ final class AppModel {
         // commands reach the editor through the widget (supplementalTarget).
         let editor = BoopTextView.editor(for: keyResponder())
         editorHasFocus = editor != nil
+        // The keyboard is in an editor: no note is opening quietly any more.
+        if editorHasFocus { openingQuietly = nil }
         editorLanguage = editor?.syntax.currentLanguage
         editorHasSelectedImage = editor?.selectedImage != nil
     }

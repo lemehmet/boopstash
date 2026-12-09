@@ -36,6 +36,12 @@ public struct LabelCatalog: Equatable, Sendable {
         }
     }
 
+    /// Those of `noteIDs` that carry a label, in their order: the notes
+    /// Remove All Labels would change (#337).
+    public func labelled(among noteIDs: [UUID]) -> [UUID] {
+        noteIDs.filter { !(labelIDsByNote[$0] ?? []).isEmpty }
+    }
+
     /// How many notes carry each label; a label on none is absent.
     public var useCounts: [UUID: Int] {
         labelIDsByNote.values.reduce(into: [:]) { counts, ids in
