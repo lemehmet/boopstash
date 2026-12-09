@@ -894,17 +894,93 @@ import Testing
         #expect(clean(text) == "Two changes:\n- one\n  - nested\n    deeper text\n\n- two\n  ```\n    code\n  ```\na line at the gutter\nAfter.\n")
     }
 
+    /// What reads a little like a diff or like code and is neither: a
+    /// rule or a setext heading's underline above the list or below it, a
+    /// list item at the margin below it, parentheses in prose, and a
+    /// nested list with a marker of its own.
+    @Test(arguments: [
+        ("Changes\n---\n  - one\n  - two\n", "Changes\n---\n- one\n- two\n"),
+        ("Two changes:\n  - one\n  - two\n---\nAfter.\n", "Two changes:\n- one\n- two\n---\nAfter.\n"),
+        ("Two changes:\n  - one\n\n---\n", "Two changes:\n- one\n\n---\n"),
+        ("Two changes.\n\n---\n  - one\n", "Two changes.\n\n---\n- one\n"),
+        ("Two changes:\n  - one\n- two\n", "Two changes:\n- one\n- two\n"),
+        ("Two changes:\n  - one\n+ two\n", "Two changes:\n- one\n+ two\n"),
+        ("Two changes:\n  - one\n- - -\nAfter.\n", "Two changes:\n- one\n- - -\nAfter.\n"),
+        ("Two changes (both small):\n  - one\n  - two\n", "Two changes (both small):\n- one\n- two\n"),
+        ("Two changes:\n  - one\n    * nested\n    + nested too\n  - two\n", "Two changes:\n- one\n  * nested\n  + nested too\n- two\n"),
+        ("Two changes:\n  1. one\n  2. two\n  10. ten\n", "Two changes:\n1. one\n2. two\n10. ten\n"),
+        ("> Two changes:\n  - one\n", "> Two changes:\n- one\n"),
+    ])
+    func aListThatOnlyResemblesADiffOrCodeStillMoves(_ text: String, _ cleaned: String) {
+        #expect(clean(text) == cleaned)
+        #expect(clean(cleaned) == cleaned)
+    }
+
     /// A line that reaches the margin may have a list under it in turn.
     @Test func aListUnderALineThatMovedMovesToo() {
         let text = "Two changes:\n  - one\n\n  And then:\n    - two\n"
         #expect(clean(text) == "Two changes:\n- one\n\nAnd then:\n- two\n")
     }
 
+    /// A unified diff whose context lines are list items: the one space
+    /// in front of them is the diff's marker column (#339). Under the hunk
+    /// header, under a changed line, and above one with no header at all.
+    static let diffsOfLists = [
+        "@@ -1,3 +1,2 @@\n - one\n - two\n-old\n+new\n",
+        "@@ -1,3 +1,2 @@\n-old\n+new\n - one\n - two\n",
+        "@@ -4,2 +4,2 @@ Two changes:\n - one\n - two\n",
+        "--- a/notes.md\n+++ b/notes.md\n@@ -1,2 +1,3 @@\n - one\n+- new\n - two\n",
+        "The patch:\n - one\n - two\n-old\n+new\n",
+        "The patch:\n - one\n\n - two\n+new\n",
+        // The line that ends the block is a diff's all the same: the
+        // record for a file's missing last newline, a changed blank line,
+        // and a changed line that reads as a list item.
+        "The patch:\n - one\n\\ No newline at end of file\n",
+        "The patch:\n - one\n+\n - two\n",
+        "The patch:\n - one\n-\n - two\n",
+        "The patch:\n - one\n- - old\n+ + new\n",
+        "The patch:\n - one\n+ 1. new\n",
+        "The patch:\n - one\n-   - nested\n - two\n",
+        "The patch:\n - name: one\n+  value: 1\n - name: two\n",
+        // The header of the next hunk or of the next file ends it too.
+        "The patch:\n - one\n - two\n@@ -4,2 +4,2 @@\n-old\n+new\n",
+        "The patch:\n - one\n - two\ndiff --git a/notes.md b/notes.md\n",
+        // A removed line of nothing but dashes is no rule over a list:
+        // under the hunk header, a changed line and a context line.
+        "@@ -1,3 +1,2 @@\n---\n - one\n - two\n",
+        "+new\n----\n - one\n",
+        "@@ -1,4 +1,3 @@\n context\n----\n - one\n - two\n",
+    ]
+
+    /// Code a few spaces in whose lines start with an operator and a
+    /// space, under a line that is not prose (#339): a definition or a
+    /// call, an open bracket, an assignment, a comment, a tag.
+    static let operatorLedCode = [
+        "def f():\n  - 1\n  + 2\n",
+        "def f():\n  - 1\n  - 2\n",
+        "for value in range(3):\n  - value\n",
+        "total = first\n  - second\n  - third\n",
+        "total(first\n  - second\n  - third)\n",
+        "values {\n  - one\n}\n",
+        "let total = (\n  - one\n)\n",
+        "return first \\\n  - second\n",
+        "first;\n  - second\n",
+        "/**\n * one\n * two\n */\n",
+        "/* Two changes:\n * one\n * two\n */\n",
+        "// Two changes:\n  - one\n",
+        "<ul>\n  - one\n</ul>\n",
+        // Under prose, lines that do not share one marker are no list.
+        "Two changes:\n  - 1\n  + 2\n",
+        "Two changes:\n  1. one\n  2) two\n",
+        "Two changes:\n  - one\n  * two\n",
+    ]
+
     /// Not a list a few spaces in under an unindented line: a body, a
     /// nested list, a list under a YAML key, a list four spaces in or
     /// behind a tab, a list with a line less far in than it, a list in a
-    /// code fence, and a list under an item's own unindented line.
-    @Test(arguments: [
+    /// code fence, a list under an item's own unindented line, a diff's
+    /// context lines, and code that starts with an operator.
+    @Test(arguments: diffsOfLists + operatorLedCode + [
         "def f():\n    return 1\n",
         "- one\n  - nested\n  - nested too\n",
         "- one\nits own line\n  - nested\n",
@@ -950,6 +1026,7 @@ import Testing
         fixtures.append((block.dropLast() + block + [""]).joined(separator: "\n"))
         fixtures.append("Two changes:\n  - one\n    - nested\n      deeper text\n\n  - two\n    ```\n      code\n    ```\n  a line at the gutter\nAfter.\n")
         fixtures.append("Two changes:\n  - one\n\n  And then:\n    - two\n")
+        fixtures.append(contentsOf: diffsOfLists + operatorLedCode)
         fixtures.append("  Two changes:  \n    - one\n    - two\n")
         fixtures.append([prose(60), "the rest", "", prose(60), prose(60), "the rest", ""].joined(separator: "\n"))
         let line = prose(56, start: "aa ")
