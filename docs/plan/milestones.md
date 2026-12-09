@@ -20,7 +20,7 @@ Each milestone ends in something that runs. Decisions behind them are in
 | v0.5.1 — Undo crash fix, script error locations, iOS image paste | Done; v0.5.1 (GitHub, Homebrew, TestFlight) |
 | v0.5.2 — Fix in the script workbench (ADR 0016) | Done; v0.5.2 (GitHub, Homebrew, Mac TestFlight) |
 | v0.5.3 — Table selection and copy, Check for Updates | Done; v0.5.3 (GitHub, Homebrew, TestFlight); Mac App Store resubmission after the 4.3(a) rejection of 0.4.6, with the listing rewritten |
-| v0.5.4 — Several notes at once, more keys, Clean Up Pasted Text unwraps | Changes on main; not tagged yet |
+| v0.5.4 — Several notes at once, more keys, Clean Up Pasted Text unwraps | Done; v0.5.4 (GitHub, Homebrew) |
 
 GitHub, Homebrew and TestFlight releases do not wait for the App Store:
 a new version goes out there while an earlier one is waiting for review.
