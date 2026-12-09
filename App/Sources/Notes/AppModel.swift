@@ -9,8 +9,36 @@ import Observation
 @Observable
 final class AppModel {
     let store: NoteStore
-    private(set) var notes: [Note] = []
-    var selection: UUID?
+    private(set) var notes: [Note] = [] {
+        didSet { narrowListSelection() }
+    }
+    /// The open note: one note or none, whatever the list has selected.
+    /// The editor, drafts and the problem report read this (#336).
+    var selection: UUID? {
+        didSet {
+            guard selection != oldValue else { return }
+            // Set from outside the list (a new note, a capture): the list
+            // shows that note selected, and nothing else.
+            if let selection {
+                if listSelection != [selection] { listSelection = [selection] }
+            } else if listSelection.count == 1 {
+                listSelection = []
+            }
+        }
+    }
+    /// What the list has selected, which can be several notes (#336).
+    /// Exactly one selected note is the open one; several open none.
+    var listSelection: Set<UUID> = [] {
+        didSet {
+            guard listSelection != oldValue else { return }
+            let open = NoteListSelection.openNote(in: listSelection)
+            if selection != open { selection = open }
+        }
+    }
+    /// The notes a delete is asking about, while its question is up.
+    var deleteQuestion: [UUID]?
+    /// The labels sheet for several notes, while it is up.
+    var labelsSheet: SeveralNotesLabels?
     var query = NoteQuery() {
         didSet {
             guard query != oldValue else { return }
@@ -499,10 +527,16 @@ final class AppModel {
     }
     /// Notes close in meaning to the search that its words did not find,
     /// listed after them.
-    private(set) var related: [Note] = []
+    private(set) var related: [Note] = [] {
+        didSet { narrowListSelection() }
+    }
     /// The note whose similar notes the list shows, instead of a search.
     var similarTo: UUID? {
-        didSet { if similarTo != oldValue { findRelated() } }
+        didSet {
+            guard similarTo != oldValue else { return }
+            narrowListSelection()
+            findRelated()
+        }
     }
     /// The bundled model, on device; replaceable for tests.
     @ObservationIgnored var embed: Embedder = { await LiveEmbedder.shared.embed($0) }
@@ -905,22 +939,49 @@ final class AppModel {
         drafts.flushAll()
     }
 
-    /// The draft and selection go only once the row is gone, so a failed
-    /// delete leaves the note exactly as it was, unsaved edits included.
+    /// Deletes notes in the store, all or none; replaceable so tests can
+    /// make it fail.
+    @ObservationIgnored lazy var deleteNotes: ([UUID], Bool) throws -> [UUID] = { [store] in
+        try store.delete(ids: $0, removingOrphanedAttachments: $1)
+    }
+
+    /// Sets one label set on several notes in the store, all or none;
+    /// replaceable so tests can make it fail.
+    @ObservationIgnored lazy var writeLabels: (Set<UUID>, [UUID]) throws -> [UUID] = { [store] in
+        try store.setLabels($0, onNotes: $1)
+    }
+
     func delete(_ id: UUID) {
-        // Other notes' unsaved edits may refer to this note's images; the
+        delete([id])
+    }
+
+    /// Deletes the notes in one transaction (#336). The drafts and the
+    /// selection go only once the rows are gone, so a failed delete leaves
+    /// every note exactly as it was, unsaved edits included.
+    func delete(_ ids: [UUID]) {
+        guard !ids.isEmpty else { return }
+        // Other notes' unsaved edits may refer to these notes' images; the
         // store can only see saved bodies. Save them first, and if any will
         // not save, leave the images to the launch sweep's grace period.
-        let othersSaved = drafts.draftIDs.filter { $0 != id }.allSatisfy { drafts.flush($0) }
+        let othersSaved = drafts.draftIDs.filter { !ids.contains($0) }.allSatisfy { drafts.flush($0) }
+        let deleted: [UUID]
         do {
-            try store.delete(id: id, removingOrphanedAttachments: othersSaved)
+            deleted = try deleteNotes(ids, othersSaved)
         } catch {
             Log.store.error("delete failed: \(error.localizedDescription, privacy: .private)")
-            banner = "Could not delete: \(error.localizedDescription)"
+            banner = ids.count == 1 ? "Could not delete: \(error.localizedDescription)"
+                : "Could not delete the \(ids.count) notes, and none was deleted: \(error.localizedDescription)"
             return
         }
-        drafts.discard(id)
-        modelTitleRequests.remove(id)
-        if selection == id { selection = nil }
+        for id in ids {
+            drafts.discard(id)
+            modelTitleRequests.remove(id)
+        }
+        listSelection.subtract(ids)
+        // The question named a count: say so when fewer were there to
+        // delete (one removed from another device meanwhile).
+        if ids.count > 1, deleted.count < ids.count {
+            banner = "Deleted \(deleted.count) of \(ids.count) notes: the rest were already gone."
+        }
     }
 }

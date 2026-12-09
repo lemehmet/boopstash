@@ -754,7 +754,7 @@ public final class NoteStore: Sendable {
 
     /// After the rows are gone; a file left behind by a failure here is
     /// harmless, a row without its file is not.
-    private func removeFiles(of attachments: [NoteAttachment]) {
+    func removeFiles(of attachments: [NoteAttachment]) {
         for attachment in attachments { try? FileManager.default.removeItem(at: fileURL(for: attachment)) }
     }
 

@@ -14,25 +14,36 @@ struct NoteList: View {
                 labels: model.labels(of: note.id), onLabel: { model.addLabelFilter($0.id) })
             .tag(note.id)
             .contextMenu {
-                Button("Show Similar Notes") { model.showSimilar(to: note.id) }
-                Menu("Labels") {
-                    ForEach(model.labelCatalog.labels) { label in
-                        Toggle(label.name, isOn: Binding(get: { model.carries(label.id, note.id) },
-                                                         set: { _ in model.toggleLabel(label.id, on: note.id) }))
+                // Inside the selection the menu is for all of it; on a row
+                // outside it, for that row, and the selection stays (#336).
+                let targets = model.contextTargets(for: note.id)
+                if targets.count > 1 {
+                    Button("Labels…") { model.showLabels(for: targets) }
+                    Button("Export \(targets.count) Notes…") { ExportPanel.run(model: model, only: targets) }
+                    Divider()
+                    Button("Delete \(targets.count) Notes", role: .destructive) { model.requestDelete(targets) }
+                } else {
+                    Button("Show Similar Notes") { model.showSimilar(to: note.id) }
+                    Menu("Labels") {
+                        ForEach(model.labelCatalog.labels) { label in
+                            Toggle(label.name, isOn: Binding(get: { model.carries(label.id, note.id) },
+                                                             set: { _ in model.toggleLabel(label.id, on: note.id) }))
+                        }
+                        if !model.labelCatalog.labels.isEmpty { Divider() }
+                        Button("Edit Labels…") {
+                            settingsTab = "labels"
+                            openSettings()
+                        }
                     }
-                    if !model.labelCatalog.labels.isEmpty { Divider() }
-                    Button("Edit Labels…") {
-                        settingsTab = "labels"
-                        openSettings()
-                    }
+                    Divider()
+                    Button("Delete", role: .destructive) { model.delete(note.id) }
                 }
-                Divider()
-                Button("Delete", role: .destructive) { model.delete(note.id) }
             }
     }
 
     var body: some View {
-        List(selection: $model.selection) {
+        // ⌘ click, ⇧ click and ⌘A select several notes (#336).
+        List(selection: $model.listSelection) {
             if let id = model.similarTo {
                 // Similar notes in place of the list (#157).
                 Section {

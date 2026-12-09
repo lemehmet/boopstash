@@ -6,6 +6,22 @@ breaking changes may land in a minor release.
 
 ## Unreleased
 
+### New
+
+- **Mac: select several notes to delete, export or label.** ⌘ click,
+  ⇧ click and ⌘A select several notes in the list; the pane beside it then
+  says how many and offers the three actions, which are also on the
+  selection's context menu. Delete (⌘⌫ in the list, or Note ▸ Delete)
+  removes them together and asks first for two or more, since a delete
+  cannot be undone and syncs; one note is still deleted at once. File ▸
+  Export Selected Notes… (⌥⇧⌘E) writes what Export All Notes… writes, for
+  the selected notes and the images they show. Labels… (⌃⌘L) opens a
+  checklist with the labels every selected note carries ticked, and Apply
+  replaces the labels on all of them with the ticked ones. A right click
+  on a note outside the selection acts on that note only, and after a
+  filter change the actions reach only the selected notes still listed
+  (#336).
+
 ### Fixed
 
 - **Mac: Clean Up Pasted Text joins lines a terminal wrapped.** A
