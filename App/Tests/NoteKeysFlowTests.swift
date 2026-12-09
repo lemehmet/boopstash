@@ -542,10 +542,17 @@ struct NoteKeysFlowTests {
         #expect(items(NSDownArrowFunctionKey, [.option, .command]) == ["Next Note"])
         #expect(items(Int(("l" as UnicodeScalar).value), [.control, .option, .command]).map { $0.replacingOccurrences(of: "…", with: "") } == ["Remove All Labels"])
         #expect(items(Int(("l" as UnicodeScalar).value), [.control, .command]) == ["Labels…"])
-        // The editor's keys are the presets', so no menu item may have them.
-        #expect(items(Int(("v" as UnicodeScalar).value), [.control, .command]).isEmpty)
+        // The editor's keys are the keymap's. The Edit menu shows them
+        // beside the editor's own commands (#350, `EditorMenuTests`), one
+        // item a key at most; no other menu item may have one of them.
+        let editorItems = Set(EditorMenuProbe.titles.map(\.title))
+        func onlyAnEditorItemHas(_ letter: UnicodeScalar, _ modifiers: NSEvent.ModifierFlags) {
+            let having = items(Int(letter.value), modifiers)
+            #expect(having.count <= 1 && editorItems.isSuperset(of: having), "\(letter): \(having)")
+        }
+        onlyAnEditorItemHas("v", [.control, .command])
         for letter in ["c", "r", "l", "t"] as [UnicodeScalar] {
-            #expect(items(Int(letter.value), [.control, .option]).isEmpty, "\(letter)")
+            onlyAnEditorItemHas(letter, [.control, .option])
         }
     }
 }

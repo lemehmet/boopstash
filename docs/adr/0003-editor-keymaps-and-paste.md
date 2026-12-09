@@ -130,10 +130,70 @@ be a rich-text or full markdown editor.
     and `+`. Until #341 they were bound as `-` and `=`, which no key
     press arrives as, and did nothing.
   - **Editor keys are not shown in the Edit menu,** as before: they come
-    from the preset and reach the editor before the menus.
+    from the preset and reach the editor before the menus. (Superseded
+    on 2026-12-09 by the amendment below.)
   The keys were checked against the three presets with and without the
   Linux layer (a Core test fails on a chord in two layers), the app's
   menus, AppKit's standard key bindings and the system's shortcuts.
+
+- **The Edit menu shows the keys of the editor's commands** (amended
+  2026-12-09, #350). With one such command a menu without keys was
+  acceptable; with eleven it hid the keys. Format Document, Format JSON
+  Sorting Keys, Clean Up Pasted Text and the items of Edit ▸ Table and
+  Edit ▸ Folding each show the chord the keymap in force binds to their
+  command (Format JSON, Sorting Keys has none in any preset and shows
+  none until `keybindings.json` gives it one).
+  - **One source.** The menu has no keys of its own: it asks the keymap
+    (`Keymap.menuKey(for:)`, in Core), so it follows the preset, the Linux
+    habits and `keybindings.json`, a binding taken away leaves the item
+    without a key, and a change of preset shows the next time the menu
+    opens. Paste as Markdown keeps the menu key it always had, and the
+    Find submenu still shows none; neither was part of this change.
+  - **Which chord, of several.** One from `keybindings.json` before one
+    of the Linux habits, and that before the preset's; of two entries of
+    the file, the later, as the later entry wins a key. Within a layer,
+    the chord with fewer modifiers, then the one whose spelling sorts
+    first. The first of these that a menu can show is shown.
+  - **As the keys pressed.** A chord named by the character Shift makes
+    (`shift+alt+cmd+{`) is shown as the key that character is on, with
+    the one Shift: ⇧⌥⌘[. The table of shifted characters is the U.S.
+    layout's, as the presets' spelling is; the key is not moved for the
+    layout in use.
+  - **What the menu does not show.** A chord with no ⌘, ⌃ or ⌥ (a letter,
+    Tab, ⇧Enter): as a menu key it would be a key that types. A chord no
+    key press arrives as on the U.S. layout (`cmd+{` without Shift,
+    `shift+cmd+[`): the editor never runs it, so the menu would be the
+    only thing that did. Both stay bound in the editor as before. A chord
+    with Control alone (Emacs's ⌃K, if bound to one of these commands) is
+    shown; no preset binds a menu command that way.
+  - **The key stays the editor's.** A menu key is a real key equivalent;
+    nothing else puts a key in a menu's key column. A key press is taken
+    by one handler, the editor or a menu item, never both, so the command
+    cannot run twice; what has to be shown is that the menu's key changes
+    nothing else.
+    - *With the keyboard in the editor,* the editor takes the press as it
+      did before and runs the command once: AppKit asks the key window's
+      views about a key before the menus, and sends a key without ⌘ or ⌃
+      to the first responder first. Were the menu ever asked ahead of the
+      editor, the press would be the menu's alone and the command would
+      still run once.
+    - *Without the editor* (the list, the filter, a title, a sheet) the
+      items are disabled, as they were, and a disabled item takes no key:
+      the press goes where it went.
+    - *In the find widget's fields* the items are enabled, since the
+      widget is part of using the editor, while the keyboard is the
+      field's. There the monitor that takes the find keys ahead of the
+      window also takes a key the menu shows, and gives it to the field
+      as a key press, so ⇧⌥F still types its character into the query.
+      Behind that, an item reached by its key while something other than
+      an editor has the keyboard runs nothing and hands the press on
+      (`EditorMenu.send`). One thing is lost there: a chord that
+      `keybindings.json` gives one of these commands and that is also
+      another menu item's key (⌃⌘L, say) no longer reaches that other
+      item from a find field.
+    The app's tests run without a key window, so they check each of these
+    pieces against the app's real Edit menu and a real editor, not a key
+    press travelling through AppKit from end to end.
 
 ## Engine spike criteria (milestone 1)
 

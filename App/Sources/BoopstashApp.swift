@@ -24,6 +24,8 @@ struct BoopstashApp: App {
     }
 
     var body: some Scene {
+        // Read once: the editors and the Edit menu's keys are one keymap.
+        let keymap = keymap
         WindowGroup(id: MainWindowReopen.sceneID) {
             Group {
                 if let model = delegate.model {
@@ -99,44 +101,37 @@ struct BoopstashApp: App {
             ScriptCommands(model: delegate.model)
             NoteCommands(model: delegate.model)
             CommandGroup(after: .textEditing) {
-                // Shortcuts come from the key-binding preset (⇧⌥F in VS Code,
-                // ⌥⌘L in JetBrains), so the menu shows none of its own.
-                Button("Format Document") {
-                    NSApp.sendAction(#selector(BoopTextView.formatDocument(_:)), to: nil, from: nil)
-                }
-                .disabled(!(delegate.model?.canFormatDocument ?? false))
-                Button("Format JSON, Sorting Keys") {
-                    NSApp.sendAction(#selector(BoopTextView.formatJSONSortingKeys(_:)), to: nil, from: nil)
-                }
-                .disabled(!(delegate.model?.canSortJSONKeys ?? false))
+                // Each item shows the chord the keymap in force binds to
+                // its command (ADR 0003, #350): the preset's (⇧⌥F in VS
+                // Code, ⌥⌘L in JetBrains), the Linux habits' or
+                // keybindings.json's, and no key when there is none. The
+                // menu has no table of keys of its own.
+                EditorCommandButton(.formatDocument, keymap: keymap)
+                    .disabled(!(delegate.model?.canFormatDocument ?? false))
+                EditorCommandButton(.formatJSONSortingKeys, keymap: keymap)
+                    .disabled(!(delegate.model?.canSortJSONKeys ?? false))
                 // Tables to Markdown and terminal leftovers removed (#244);
-                // also in the script picker. ⌃⌘V in every preset.
-                Button(BuiltInCommand.cleanUpPastedText.name) {
-                    NSApp.sendAction(#selector(BoopTextView.cleanUpPastedText(_:)), to: nil, from: nil)
-                }
-                .disabled(!(delegate.model?.editorHasFocus ?? false))
+                // also in the script picker.
+                EditorCommandButton(.cleanUpPastedText, keymap: keymap)
+                    .disabled(!(delegate.model?.editorHasFocus ?? false))
                 // Cells, rows and columns of a table in the note's source,
                 // selected a range a cell and copied as cells (ADR 0003).
-                // ⌃⌥C, ⌃⌥R, ⌃⌥L and ⌃⌥T in every key-binding preset.
                 Menu("Table") {
-                    Button("Select Cell") { NSApp.sendAction(#selector(BoopTextView.selectTableCell(_:)), to: nil, from: nil) }
-                    Button("Select Row") { NSApp.sendAction(#selector(BoopTextView.selectTableRow(_:)), to: nil, from: nil) }
-                    Button("Select Column") { NSApp.sendAction(#selector(BoopTextView.selectTableColumn(_:)), to: nil, from: nil) }
-                    Button("Select Table") { NSApp.sendAction(#selector(BoopTextView.selectTable(_:)), to: nil, from: nil) }
+                    EditorCommandButton(.selectTableCell, keymap: keymap)
+                    EditorCommandButton(.selectTableRow, keymap: keymap)
+                    EditorCommandButton(.selectTableColumn, keymap: keymap)
+                    EditorCommandButton(.selectTable, keymap: keymap)
                     Divider()
                     Toggle("Drag Selects Cells", isOn: $dragSelectsCells)
                 }
                 .disabled(!(delegate.model?.editorHasFocus ?? false))
                 Divider()
-                // Folding (#155); shortcuts from the key-binding preset
-                // (⌥⌘[ and ⌥⌘] in VS Code and Emacs, with ⇧ for Fold All
-                // and Unfold All; ⌘- and ⌘= in JetBrains, with ⇧ for Fold
-                // All and Unfold All).
+                // Folding (#155).
                 Menu("Folding") {
-                    Button("Fold") { NSApp.sendAction(#selector(BoopTextView.fold(_:)), to: nil, from: nil) }
-                    Button("Unfold") { NSApp.sendAction(#selector(BoopTextView.unfold(_:)), to: nil, from: nil) }
-                    Button("Fold All") { NSApp.sendAction(#selector(BoopTextView.foldAll(_:)), to: nil, from: nil) }
-                    Button("Unfold All") { NSApp.sendAction(#selector(BoopTextView.unfoldAll(_:)), to: nil, from: nil) }
+                    EditorCommandButton(.fold, keymap: keymap)
+                    EditorCommandButton(.unfold, keymap: keymap)
+                    EditorCommandButton(.foldAll, keymap: keymap)
+                    EditorCommandButton(.unfoldAll, keymap: keymap)
                 }
                 .disabled(!(delegate.model?.editorHasFocus ?? false))
             }

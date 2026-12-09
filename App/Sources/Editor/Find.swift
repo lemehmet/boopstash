@@ -848,7 +848,9 @@ final class FindPanel: NSBox, NSTextFieldDelegate {
 /// handling, and with a field of the widget focused the editor is not
 /// the first responder at all; a local monitor runs before either. Only
 /// the find family goes this way, by the editor's bindings (the preset
-/// and keybindings.json); every other key keeps its path.
+/// and keybindings.json); every other key keeps its path, but for the
+/// keys the Edit menu shows, which in a field of the widget are handed to
+/// the field here so that the menu does not take them (#350).
 @MainActor
 enum FindKeys {
     private static var installed = false
@@ -875,9 +877,21 @@ enum FindKeys {
         guard let window = event.window, let chord = KeyChord(event: event) else { return false }
         let responder = window.firstResponder
         guard let view = responder as? BoopTextView ?? FindPanel.focused(by: responder)?.controller.view,
-              let command = view.keymap.command(for: chord), commands.contains(command)
+              let command = view.keymap.command(for: chord)
         else { return false }
-        view.perform(command)
-        return true
+        if commands.contains(command) {
+            view.perform(command)
+            return true
+        }
+        // A key the Edit menu shows beside an editor command (#350),
+        // pressed in a field of the widget. The item is enabled there, and
+        // would take the key and run the command, which the key never did
+        // in a field: it is the field's key press, and goes to the field
+        // before the menus are asked.
+        if !(responder is BoopTextView), EditorMenu.shows(chord, for: command, in: view.keymap) {
+            EditorMenu.handOn(event, to: responder)
+            return true
+        }
+        return false
     }
 }
