@@ -173,6 +173,27 @@ final class BoopTextView: NSTextView {
         if resigned { onFocusChange?(false) }
         return resigned
     }
+
+    /// Whether this editor takes the keyboard when it comes into a window.
+    private var takesKeyboardInWindow = false
+
+    /// Its note has loaded: the editor takes the keyboard, or leaves it
+    /// where it is. SwiftUI loads a new editor before putting it in the
+    /// window, and how much later that is varies, so an editor in no window
+    /// takes the keyboard as it comes into one (#345). Asking the window on
+    /// the next turn of the main queue was sometimes too early, and then
+    /// nothing had the keyboard.
+    func noteLoaded(takingKeyboard: Bool) {
+        takesKeyboardInWindow = takingKeyboard && window == nil
+        if takingKeyboard { window?.makeFirstResponder(self) }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard takesKeyboardInWindow, let window else { return }
+        takesKeyboardInWindow = false
+        window.makeFirstResponder(self)
+    }
     let syntax = SyntaxPainter()
     /// Folded blocks (#155), the view's alone.
     let folding = Folding()
