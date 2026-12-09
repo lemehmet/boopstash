@@ -88,6 +88,11 @@ import Testing
         let keymap = Keymap(preset: .jetBrains)
         #expect(keymap.command(for: KeyChord("-", .command)) == .fold)
         #expect(keymap.command(for: KeyChord("=", .command)) == .unfold)
+        // ⇧⌘- and ⇧⌘=: with Shift the keys arrive as _ and + (#341).
+        #expect(keymap.command(for: KeyChord("_", [.command, .shift])) == .foldAll)
+        #expect(keymap.command(for: KeyChord("+", [.command, .shift])) == .unfoldAll)
+        #expect(keymap.command(for: KeyChord("-", [.command, .shift])) == nil, "no key press arrives spelled this way")
+        #expect(keymap.command(for: KeyChord("=", [.command, .shift])) == nil)
         #expect(keymap.command(for: KeyChord("{", [.command, .option, .shift])) == nil)
         #expect(keymap.command(for: KeyChord("[", [.command, .option])) == nil)
     }
@@ -111,14 +116,15 @@ import Testing
     }
 
     /// The keys #337 added displaced nothing: every binding the presets had
-    /// before it is still there, with and without the Linux layer.
+    /// before it is still there, with and without the Linux layer. JetBrains'
+    /// Fold All and Unfold All are spelled as they arrive since #341.
     @Test(arguments: layerings)
     func theBindingsFromBeforeAreAllStillThere(_ preset: KeymapPreset, linuxHabits: Bool) throws {
         let before: [(String, EditorCommand)] = [
             ("cmd+alt+c", .toggleMatchCase), ("cmd+alt+r", .toggleRegex), ("cmd+alt+w", .toggleWholeWord),
             ("cmd+alt+shift+v", .pasteAsMarkdown), ("cmd+alt+f", .findAndReplace), ("cmd+alt+enter", .replaceAll),
         ] + (preset == .vsCode ? [("cmd+alt+[", .fold), ("cmd+alt+]", .unfold), ("cmd+[", .unindentLines), ("cmd+]", .indentLines), ("alt+shift+f", .formatDocument)] : [])
-            + (preset == .jetBrains ? [("cmd+alt+l", .formatDocument), ("cmd+shift+-", .foldAll), ("cmd+shift+=", .unfoldAll)] : [])
+            + (preset == .jetBrains ? [("cmd+alt+l", .formatDocument), ("cmd+shift+_", .foldAll), ("cmd+shift++", .unfoldAll)] : [])
             + (preset == .emacs ? [("ctrl+a", .moveToLineStart), ("ctrl+k", .deleteToLineEnd), ("alt+shift+<", .moveToDocumentStart), ("alt+shift+>", .moveToDocumentEnd)] : [])
             + (linuxHabits ? [("ctrl+left", .moveWordLeft), ("ctrl+right", .moveWordRight), ("ctrl+backspace", .deleteWordBackward)] : [])
         let keymap = Keymap(preset: preset, linuxHabits: linuxHabits)

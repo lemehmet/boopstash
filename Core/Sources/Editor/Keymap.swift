@@ -170,8 +170,9 @@ public enum KeymapPreset: String, CaseIterable, Codable, Sendable {
         KeyChord("down", [.option, .shift]): .swapLineDown,
         KeyChord("-", .command): .fold,
         KeyChord("=", .command): .unfold,
-        KeyChord("-", [.command, .shift]): .foldAll,
-        KeyChord("=", [.command, .shift]): .unfoldAll,
+        // ⇧⌘- and ⇧⌘=: with Shift the keys arrive as `_` and `+` (#341).
+        KeyChord("_", [.command, .shift]): .foldAll,
+        KeyChord("+", [.command, .shift]): .unfoldAll,
         KeyChord("l", [.command, .option]): .formatDocument,
         KeyChord("r", .command): .findAndReplace,
     ]

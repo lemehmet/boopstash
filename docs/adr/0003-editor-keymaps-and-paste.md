@@ -126,8 +126,9 @@ be a rich-text or full markdown editor.
     (⌘K ⌘0), and a chord is one combination. A key pressed with Shift
     arrives as the character Shift makes of it, so these two are bound
     as `{` and `}`, as the Emacs preset's ⌥⇧< already was. The JetBrains
-    preset keeps its own ⇧⌘- and ⇧⌘=, which are bound as `-` and `=` and
-    so do not match what arrives (`_` and `+`): #341.
+    preset keeps its own ⇧⌘- and ⇧⌘=, bound for the same reason as `_`
+    and `+`. Until #341 they were bound as `-` and `=`, which no key
+    press arrives as, and did nothing.
   - **Editor keys are not shown in the Edit menu,** as before: they come
     from the preset and reach the editor before the menus.
   The keys were checked against the three presets with and without the

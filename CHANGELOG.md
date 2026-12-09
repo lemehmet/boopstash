@@ -48,6 +48,11 @@ breaking changes may land in a minor release.
   only when nothing about it reads as a diff or as code, so a diff's
   context lines and code that starts with `- ` or `+ ` stay where they
   stand (#335, #339).
+- **Mac: Fold All and Unfold All have working keys in the JetBrains
+  preset.** ⇧⌘- and ⇧⌘= did nothing: they were bound as `-` and `=`, and a
+  key pressed with Shift arrives as the character Shift makes of it. They
+  are now bound as `_` and `+`, which is also how `keybindings.json` names
+  them (`shift+cmd+_`, `shift+cmd++`) (#341).
 
 ## v0.5.3 — 2026-12-04
 
