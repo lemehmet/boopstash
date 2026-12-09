@@ -648,6 +648,14 @@ import Testing
         #expect(clean(text) == head + (wrap ? " " : "\n") + "input drops")
     }
 
+    /// A paragraph with two such breaks shows the terminal's width, and a
+    /// paragraph wrapped once is then joined too.
+    @Test func aParagraphWrappedOnceIsJoinedWhenAnotherShowsTheWidth() {
+        let once = [Self.prose(60), "the rest"], twice = [Self.prose(60), Self.prose(60), "the rest"]
+        let text: String = [once.joined(separator: "\n"), "", twice.joined(separator: "\n"), ""].joined(separator: "\n")
+        #expect(clean(text) == [once.joined(separator: " "), "", twice.joined(separator: " "), ""].joined(separator: "\n"))
+    }
+
     /// A paragraph copied from behind the gutter: no indent on its first
     /// line, the gutter in front of the others.
     @Test func aParagraphWhoseFirstLineLostTheGutterIsJoined() {
@@ -684,6 +692,8 @@ import Testing
         // one line with a short line under it looks the same.
         [prose(70), "Thanks,", "Ada", ""].joined(separator: "\n"),
         [prose(70), prose(20), ""].joined(separator: "\n"),
+        // Nor is one such break in each of two paragraphs.
+        [prose(60), "Thanks,", "", prose(60), "Ada", ""].joined(separator: "\n"),
     ]
 
     @Test(arguments: realLineBreaks)
@@ -833,18 +843,22 @@ import Testing
             == [String(Self.narrowExampleCleaned.dropFirst(before.count))])
     }
 
-    /// Two long lines of nearly one length, each with a short line under
-    /// it, would be joined to those on a second run. Text that cleans to
-    /// that is not joined at all, so a second run changes nothing.
+    /// Two long lines of nearly one length with a short line under them
+    /// would be joined to each other and to that line on a second run.
+    /// Text that cleans to that is not joined at all, so a second run
+    /// changes nothing.
     @Test func joinsASecondRunWouldExtendAreNotMade() {
-        let block: String = [Self.prose(60), Self.prose(60), Self.prose(20), "Thanks,"].joined(separator: "\n")
-        let text: String = [block, "", block, ""].joined(separator: "\n")
+        let lines = [Self.prose(60), Self.prose(60), Self.prose(20)]
+        let text: String = (lines + lines + ["Thanks,", ""]).joined(separator: "\n")
         #expect(PastedTextCleanup.joiningWrappedLines(text) != text, "the pass alone joins")
         #expect(clean(text) == text)
-        // One such block has nothing to be mistaken for a width.
-        let joined: String = [Self.prose(60), Self.prose(60), Self.prose(20)].joined(separator: " ") + "\nThanks,\n"
-        #expect(clean(block + "\n") == joined)
+        // One such block has nothing to be mistaken for a width, nor
+        // have two with a blank line between them.
+        let block: String = (lines + ["Thanks,", ""]).joined(separator: "\n")
+        let joined: String = lines.joined(separator: " ") + "\nThanks,\n"
+        #expect(clean(block) == joined)
         #expect(clean(joined) == joined)
+        #expect(clean(block + "\n" + block) == joined + "\n" + joined)
     }
 
     /// An indent that goes after the joins were decided narrows the
@@ -933,9 +947,11 @@ import Testing
         fixtures.append([prose(60), prose(60, start: "run ls | wc and "), prose(60), prose(60), "the rest"].joined(separator: "\n"))
         fixtures.append([short, ruledTable, short, ""].joined(separator: "\n"))
         fixtures.append((block + [""] + block).joined(separator: "\n"))
+        fixtures.append((block.dropLast() + block + [""]).joined(separator: "\n"))
         fixtures.append("Two changes:\n  - one\n    - nested\n      deeper text\n\n  - two\n    ```\n      code\n    ```\n  a line at the gutter\nAfter.\n")
         fixtures.append("Two changes:\n  - one\n\n  And then:\n    - two\n")
         fixtures.append("  Two changes:  \n    - one\n    - two\n")
+        fixtures.append([prose(60), "the rest", "", prose(60), prose(60), "the rest", ""].joined(separator: "\n"))
         let line = prose(56, start: "aa ")
         fixtures.append([line, line, line, "# Two changes", prose(60, start: "  - "), prose(60, start: "  - "), ""].joined(separator: "\n"))
         fixtures.append([prose(60, start: "  "), prose(60, start: "    "), "    the rest", ""].joined(separator: "\n"))

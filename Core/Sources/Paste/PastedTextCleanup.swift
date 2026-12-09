@@ -209,6 +209,8 @@ public enum PastedTextCleanup {
     static let wrapSlack = 1
     /// One break that looks like a wrap is a long line above a short one,
     /// which is also what a paragraph and the line under it look like.
+    /// So one run of lines has to have this many: two paragraphs with a
+    /// short line under each show no more than one does.
     static let minimumWraps = 2
 
     /// A list item's marker with the indent in front of it and the spaces
@@ -296,8 +298,9 @@ public enum PastedTextCleanup {
     /// damages text and a missed one does not, so a break is a wrap only
     /// with evidence: the next line's first word would not have fitted
     /// within the width of the widest line (`wrapSlack`), the next line
-    /// can be a continuation (`continues`), and the text has at least
-    /// `minimumWraps` such breaks and is `minimumWrapWidth` wide. Short
+    /// can be a continuation (`continues`), and the text is
+    /// `minimumWrapWidth` wide and has `minimumWraps` such breaks in one
+    /// run of lines. Short
     /// lines (an address, verse) stay apart, as does everything in a code
     /// fence, any line that reads as a table's (a line with a `|` does),
     /// and text whose words are not parted by spaces.
@@ -330,7 +333,12 @@ public enum PastedTextCleanup {
                   let word = firstWord(of: all[index + 1].content) else { return false }
             return widths[index] + 1 + word.count + wrapSlack > widest
         })
-        guard wraps.count >= minimumWraps else { return text }
+        var most = 0, run = 0
+        for index in all.indices {
+            run = prose[index] ? run + (wraps.contains(index) ? 1 : 0) : 0
+            most = max(most, run)
+        }
+        guard most >= minimumWraps else { return text }
         var result: [Line] = []
         result.reserveCapacity(all.count - wraps.count)
         for (index, line) in all.enumerated() {
