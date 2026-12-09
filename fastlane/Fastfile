@@ -79,6 +79,27 @@ def require_review_notes!(metadata)
   UI.user_error!("#{metadata}/review_information/notes.txt is #{length} characters; App Store Connect allows 4000") if length > 4000
 end
 
+# Xcode 27's altool logs "ERROR: ... Failed to create URL for
+# 'CDUploaderStateInfoResumeFilePath'" on a successful upload (exit 0,
+# "UPLOAD SUCCEEDED"), and fastlane fails the lane on any ERROR line (#333).
+# That one line is skipped; every other error still fails.
+module SkipAltoolResumeFileNoise
+  def parse_line(line, hide_output)
+    return UI.verbose("[altool]: #{line}") if line.include?("CDUploaderStateInfoResumeFilePath")
+
+    super
+  end
+end
+FastlaneCore::AltoolTransporterExecutor.prepend(SkipAltoolResumeFileNoise)
+
+# Before an upload: the patch above only works while fastlane still has the
+# method it wraps.
+def require_altool_patch!
+  return if FastlaneCore::AltoolTransporterExecutor.instance_method(:parse_line).super_method
+
+  UI.user_error!("fastlane no longer has AltoolTransporterExecutor#parse_line: update SkipAltoolResumeFileNoise")
+end
+
 SHARE_ID = "#{APP_ID}.share"
 
 # The app's profile name; on iOS the share extension (#66) has its own, read
@@ -229,6 +250,7 @@ platform :mac do
     check_entitlements!(lane_context[SharedValues::PKG_OUTPUT_PATH])
     next if options[:upload] == false
 
+    require_altool_patch!
     upload_to_testflight(api_key: api_key, app_platform: "osx", skip_waiting_for_build_processing: true,
                          changelog: notes)
   end
@@ -281,6 +303,7 @@ platform :ios do
     )
     next if options[:upload] == false
 
+    require_altool_patch!
     upload_to_testflight(api_key: api_key, app_platform: "ios", skip_waiting_for_build_processing: true,
                          changelog: notes)
   end
