@@ -370,6 +370,18 @@ public enum PastedTextCleanup {
     /// unindented one has the list's indent: `def f():` and its body, a
     /// list nested under an item, a list under a YAML key and anything in
     /// a code fence stay where they are.
+    ///
+    /// A wrong move damages text and a missed one does not, so the lines
+    /// stay as well when either end of the block reads as something other
+    /// than prose over a list (#339): the line above is a diff's or reads
+    /// as code (`introducesList`), the items at the list's depth do not
+    /// share one marker, or the line that ends the block is a diff's
+    /// changed line (`listBlock`). In a unified diff the one space in
+    /// front of a context line is the marker column, not an indent.
+    ///
+    /// What this cannot tell from an introduction is left to the reader:
+    /// a line of code that reads as prose (`if x:`) over lines that all
+    /// start with the same marker is taken for one.
     public static func removingListIndent(_ text: String) -> String {
         removingListIndent(text, in: nil)
     }
@@ -403,7 +415,7 @@ public enum PastedTextCleanup {
             let item = !fenced && matchLength(listMarker, content) != nil
             listAbove = !isBlank(content) && (listAbove || item)
             guard !fenced, !isBlank(content), indent(of: content).isEmpty, !inList, !item,
-                  kind(of: content) == .other, matchLength(loneKey, content) == nil,
+                  kind(of: content) == .other, introducesList(content),
                   let (block, depth) = listBlock(under: index, in: all, fence: fence) else { continue }
             for index in block where !isBlank(all[index].content) {
                 result[index].content.removeFirst(depth)
@@ -412,13 +424,49 @@ public enum PastedTextCleanup {
         return joined(result)
     }
 
+    /// A name with an opening parenthesis straight behind it: a call or a
+    /// definition (`f()`, `range(3)`), which prose writes with a space.
+    static let callSyntax = try! NSRegularExpression(pattern: #"[\p{L}\p{N}_]\("#)
+
+    /// Whether a list may stand under the unindented `line`: a heading, a
+    /// quote, a rule, or a line of prose, with or without a colon at its
+    /// end. Not a one-word `key:` line, not a line of a unified diff (a
+    /// hunk header or a changed line: in a hunk only those reach the
+    /// margin, so one of them stands above every run of context lines),
+    /// and not a line that reads as code: a tag, a comment's opening, an
+    /// assignment, a line that ends in a bracket, `;` or `\`, or one with
+    /// a call in it (`def f():`), whose colon is then no introduction's.
+    static func introducesList(_ line: String) -> Bool {
+        guard matchLength(loneKey, line) == nil else { return false }
+        // `---` starts with a diff's marker and is a rule all the same.
+        if matchLength(blockStart, line) != nil { return true }
+        let text = line.trimmingCharacters(in: .whitespaces)
+        guard let first = text.first, let last = text.last else { return false }
+        guard !text.hasPrefix("@@"), first != "-", first != "+" else { return false }
+        return first != "<" && !text.hasPrefix("//") && !text.hasPrefix("/*") && !hasOperator(text)
+            && !"{}([;\\".contains(last) && matchLength(callSyntax, text) == nil
+    }
+
+    /// What kind of marker a list item's line starts with: the bullet
+    /// itself, or for a numbered item what stands behind the number.
+    static func listMarkerKind(of line: String) -> Character? {
+        guard matchLength(listMarker, line) != nil else { return nil }
+        return line.drop(while: isIndent).drop(while: { ("0"..."9").contains($0) }).first
+    }
+
     /// The lines under the unindented line at `index`, up to the next
     /// unindented one, when they are a list one to three spaces in and
     /// every one of them has that indent, with the indent. `fence` is the
     /// fence open after that line.
+    ///
+    /// The items at the list's own depth share one marker, as a list's
+    /// do: `- 1` over `+ 2` is an expression's lines. And the line that
+    /// ends the block is not a diff's changed line (`-old`, `+new`), under
+    /// which the block would be that diff's context lines.
     static func listBlock(under index: Int, in all: [Line], fence: Fence?) -> (lines: Range<Int>, depth: Int)? {
         var fence = fence
         var depth: Substring?
+        var marker: Character?
         var end = index + 1
         while end < all.count {
             let content = all[end].content
@@ -426,12 +474,20 @@ public enum PastedTextCleanup {
             (fence, fenced) = Self.fence(after: content, in: fence)
             if !isBlank(content) {
                 let own = indent(of: content)
-                if own.isEmpty, !fenced { break }
+                if own.isEmpty, !fenced {
+                    // A list item at the margin and a rule start with
+                    // `-` or `+` too, and end a list like any other line.
+                    if let first = content.first, first == "-" || first == "+",
+                       matchLength(listMarker, content) == nil, matchLength(blockStart, content) == nil { return nil }
+                    break
+                }
                 if depth == nil {
                     guard !fenced, matchLength(listMarker, content) != nil, (1...3).contains(own.count), own.allSatisfy({ $0 == " " }) else { return nil }
                     depth = own
+                    marker = listMarkerKind(of: content)
                 }
                 guard let depth, content.hasPrefix(depth) else { return nil }
+                if !fenced, own == depth, let kind = listMarkerKind(of: content), kind != marker { return nil }
             }
             end += 1
         }
