@@ -45,6 +45,19 @@ xcode "$work/store" Xcode-27.2.0.app 27.2.0
 ln -s "$work/store/Xcode-27.2.0.app" "$other/Xcode.app"
 expect "a symlinked Xcode.app resolves to the real bundle" 27.2 "$other" "$(cd "$work/store" && pwd -P)/Xcode-27.2.0.app/Contents/Developer"
 
+# A link beside its target is still one Xcode.
+both="$work/both"
+mkdir -p "$both"
+xcode "$both" Xcode_27.2.app 27.2
+ln -s "$both/Xcode_27.2.app" "$both/Xcode.app"
+expect "a link beside its target is one match" 27.2 "$both" "$(cd "$both" && pwd -P)/Xcode_27.2.app/Contents/Developer"
+
+beta="$work/beta"
+mkdir -p "$beta"
+xcode "$beta" Xcode_27.2.app 27.2
+xcode "$beta" Xcode-beta.app 27.2
+expect "a beta with the release's version fails, not guessed" 27.2 "$beta" fail
+
 empty="$work/empty"
 mkdir -p "$empty"
 expect "no Xcode at all fails" 27.2 "$empty" fail
