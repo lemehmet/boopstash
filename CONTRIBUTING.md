@@ -25,6 +25,11 @@ CI runs on macOS:
 - a build of the macOS app
 - a build of `BoopstashCore` for iOS
 
+It builds with Xcode 27.2 on the project's own runner. A pull request from a
+fork runs instead on GitHub's `macos-26` image, which has no Xcode 27, so that
+build can fail where yours would not; a maintainer then runs the change on a
+branch of this repository before it is merged.
+
 ## What review will ask about
 
 **Read the ADRs first.** [`docs/adr/`](docs/adr/) records the decisions that

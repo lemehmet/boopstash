@@ -1,0 +1,7 @@
+# Labels of the self-hosted macOS runner the CI, release and App Store jobs
+# run on (`runs-on: [self-hosted, macOS, ARM64, boopstash, tart]`), so
+# actionlint does not flag them as unknown.
+self-hosted-runner:
+  labels:
+    - boopstash
+    - tart

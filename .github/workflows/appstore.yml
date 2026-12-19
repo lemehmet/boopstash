@@ -44,18 +44,26 @@ defaults:
 jobs:
   lane:
     name: ${{ inputs.platform }} ${{ inputs.lane }}
-    # Xcode 27, pinned: the App Store takes only builds made with the iOS 27
-    # SDK or later from April 2027 (ITMS-90725), and the macos-26 image stops
-    # at Xcode 26.6. Deployment targets stay macOS 26 / iOS 26.
-    runs-on: xcode-27
+    # Self-hosted: a fresh virtual machine per job, cloned from an image that
+    # carries Xcode 27.2 and thrown away after it. GitHub-hosted macOS
+    # runners that have Xcode 27 are billed even for a public repository.
+    # Xcode 27.2, pinned: the App Store takes only builds made with the iOS 27
+    # SDK or later from April 2027 (ITMS-90725). Deployment targets stay
+    # macOS 26 / iOS 26. The "Select Xcode" step finds it by version.
+    runs-on: [self-hosted, macOS, ARM64, boopstash, tart]
     timeout-minutes: 60
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+
+      - name: Select Xcode
+        env:
+          XCODE_VERSION: "27.2"
+        run: |
+          dir="$(packaging/ci/select-xcode.sh "$XCODE_VERSION")"
+          echo "DEVELOPER_DIR=$dir" >> "$GITHUB_ENV"
 
       # Before anything is built or submitted (#253): the version the lanes
       # take from the changelog has its entry in ReleaseNotes.json, and the

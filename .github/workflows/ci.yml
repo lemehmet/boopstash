@@ -17,24 +17,43 @@ concurrency:
 jobs:
   build-and-test:
     name: Build and test
-    # GitHub-hosted macOS minutes are free once the repository is public. While
-    # it is private they are billed at the macOS rate, so this is the only job.
-    # Xcode 27, pinned: the App Store takes only builds made with the iOS 27
-    # SDK or later from April 2027 (ITMS-90725), and the macos-26 image stops
-    # at Xcode 26.6. Deployment targets stay macOS 26 / iOS 26.
-    runs-on: xcode-27
+    # Self-hosted: a fresh virtual machine per job, cloned from an image that
+    # carries Xcode 27.2 and thrown away after it. GitHub-hosted macOS
+    # runners that have Xcode 27 are billed even for a public repository.
+    # A pull request from a fork never runs there: the machine is not
+    # GitHub's, so it builds on the free macos-26 image instead, whose
+    # newest Xcode is 26.x. Where the code needs Xcode 27 that build fails,
+    # and a maintainer's run of the change on a branch here is the check.
+    # Xcode 27.2, pinned: the App Store takes only builds made with the iOS 27
+    # SDK or later from April 2027 (ITMS-90725). Deployment targets stay
+    # macOS 26 / iOS 26. The "Select Xcode" step finds it by version.
+    runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'macos-26' || fromJSON('["self-hosted","macOS","ARM64","boopstash","tart"]') }}
     timeout-minutes: 30
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      # The Xcode the job builds with. A fork's pull request runs on the
+      # hosted image, which has no Xcode 27, and keeps that image's default.
+      - name: Select Xcode
+        env:
+          XCODE_VERSION: "27.2"
+          FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ "$FROM_FORK" = true ]; then
+            echo "::notice::Pull request from a fork: building with the hosted image's default Xcode, not $XCODE_VERSION"
+            exit 0
+          fi
+          dir="$(packaging/ci/select-xcode.sh "$XCODE_VERSION")"
+          echo "DEVELOPER_DIR=$dir" >> "$GITHUB_ENV"
+
       # The release's tap logic, run under bash -eo pipefail like the
       # release workflow runs it, against real repositories.
       - name: Release script tests
-        run: bash packaging/release/test-tap-is-newer.sh
+        run: |
+          bash packaging/release/test-tap-is-newer.sh
+          bash packaging/ci/test-select-xcode.sh
 
       # What's New (#253): the guard's own tests, then the real store: every
       # entry well formed, the changelog's newest release among them, and
