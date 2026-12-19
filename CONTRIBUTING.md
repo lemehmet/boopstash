@@ -25,10 +25,12 @@ CI runs on macOS:
 - a build of the macOS app
 - a build of `BoopstashCore` for iOS
 
-It builds with Xcode 27.2 on the project's own runner. A pull request from a
-fork runs instead on GitHub's `macos-26` image, which has no Xcode 27, so that
-build can fail where yours would not; a maintainer then runs the change on a
-branch of this repository before it is merged.
+It builds with Xcode 27.2 on the project's own runner. CI on a pull request
+from a fork waits for a maintainer to approve it, and then runs on GitHub's
+`macos-26` image, which has no Xcode 27, so that build can fail where yours
+would not; a maintainer then runs the change on a branch of this repository
+before it is merged. A pull request that changes `.github/` is read before its
+run is approved.
 
 ## What review will ask about
 

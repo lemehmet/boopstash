@@ -20,10 +20,15 @@ jobs:
     # Self-hosted: a fresh virtual machine per job, cloned from an image that
     # carries Xcode 27.2 and thrown away after it. GitHub-hosted macOS
     # runners that have Xcode 27 are billed even for a public repository.
-    # A pull request from a fork never runs there: the machine is not
-    # GitHub's, so it builds on the free macos-26 image instead, whose
-    # newest Xcode is 26.x. Where the code needs Xcode 27 that build fails,
-    # and a maintainer's run of the change on a branch here is the check.
+    # A pull request from a fork is sent to the free macos-26 image instead
+    # (newest Xcode 26.x, so a build needing Xcode 27 fails there; a
+    # maintainer's run on a branch here is the check). This expression is
+    # routing, not a guard: a fork's pull request runs the workflow as the
+    # fork wrote it, so it could change runs-on. What keeps a fork's code
+    # off the self-hosted machine is the repository setting that holds every
+    # outside contributor's run for a maintainer's approval (Settings >
+    # Actions > "Require approval for all external contributors"). Approve
+    # only after reading the pull request's changes under .github/.
     # Xcode 27.2, pinned: the App Store takes only builds made with the iOS 27
     # SDK or later from April 2027 (ITMS-90725). Deployment targets stay
     # macOS 26 / iOS 26. The "Select Xcode" step finds it by version.
